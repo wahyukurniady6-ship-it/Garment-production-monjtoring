@@ -1,0 +1,54 @@
+name: Build APK from uploaded package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unpack application source
+        run: |
+          test -f Garment_Production_Monitoring_GitHub_Build.zip
+          mkdir -p /tmp/gpm-package
+          unzip -q Garment_Production_Monitoring_GitHub_Build.zip -d /tmp/gpm-package
+          cp -a /tmp/gpm-package/gpm_release/. .
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform files
+        run: |
+          mkdir -p /tmp/firebase-config
+          cp android/app/google-services.json /tmp/firebase-config/google-services.json
+          flutter create --platforms=android --org com.wahyukurniady --project-name garmentproductionmonitoring /tmp/gpm-android-scaffold
+          rm -rf android
+          cp -a /tmp/gpm-android-scaffold/android ./android
+          mkdir -p android/app
+          cp /tmp/firebase-config/google-services.json android/app/google-services.json
+
+      - name: Configure Firebase Gradle plugin
+        run: python3 tool/configure_android_gradle.py
+
+      - name: Resolve Flutter packages
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: garment-production-monitoring-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
