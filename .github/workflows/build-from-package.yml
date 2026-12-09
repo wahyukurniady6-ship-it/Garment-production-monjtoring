@@ -18,7 +18,9 @@ jobs:
           test -f Garment_Production_Monitoring_GitHub_Build.zip
           mkdir -p /tmp/gpm-package
           unzip -q Garment_Production_Monitoring_GitHub_Build.zip -d /tmp/gpm-package
-          cp -a /tmp/gpm-package/gpm_release/. .
+          PACKAGE_DIR="$(find /tmp/gpm-package -type d -name gpm_release -print -quit)"
+          test -n "$PACKAGE_DIR"
+          cp -a "$PACKAGE_DIR"/. .
 
       - name: Install Flutter
         uses: subosito/flutter-action@v2
