@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "849355997851",
+    "project_id": "garment-production-monitoring",
+    "storage_bucket": "garment-production-monitoring.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:849355997851:android:fd1d04ad7ac66a6dbabc3e",
+        "android_client_info": {
+          "package_name": "com.wahyukurniady.garmentproductionmonitoring"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBShKERtehYndNhiI8NT3nPC_kMmXAsQps"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
