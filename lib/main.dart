@@ -287,17 +287,28 @@ class HistoryPage extends StatelessWidget {
       query = query.where('line', isEqualTo: profile['line']);
     }
     return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-    stream:query.orderBy('createdAt',descending:true).limit(200).snapshots(),
+    // Jangan gunakan orderBy di server bersama filter line: itu dapat
+    // memerlukan composite index Firestore dan membuat halaman terus loading.
+    stream:query.limit(200).snapshots(),
     builder:(context,snap){
+      if(snap.hasError)return Center(child:Padding(
+        padding:const EdgeInsets.all(20),
+        child:Text('Riwayat gagal dimuat. Periksa koneksi dan izin akun.\\n\\nDetail: ${snap.error}',textAlign:TextAlign.center)));
       if(!snap.hasData)return const Center(child:CircularProgressIndicator());
-      if(snap.hasError)return Center(child:Text('Error: ${snap.error}'));
-      final docs=snap.data!.docs;
+      final docs=[...snap.data!.docs];
+      docs.sort((a,b){
+        final at=a.data()['createdAt']; final bt=b.data()['createdAt'];
+        final am=at is Timestamp ? at.millisecondsSinceEpoch : 0;
+        final bm=bt is Timestamp ? bt.millisecondsSinceEpoch : 0;
+        return bm.compareTo(am);
+      });
       if(docs.isEmpty)return const Center(child:Text('Belum ada riwayat input.'));
       return ListView.builder(padding:const EdgeInsets.all(12),itemCount:docs.length,itemBuilder:(c,i){
         final d=docs[i].data();
         final defects=Map<String,dynamic>.from(d['defects']??{});
         final total=defects.values.fold<int>(0,(a,v)=>a+(v as num).toInt());
-        return Card(child:ListTile(title:Text('${d['line']} • ${d['style']}'),
+        return Card(child:ListTile(
+          title:Text('${d['line']} • ${d['style']}'),
           subtitle:Text('${d['date']} | Shift ${d['shift']} | Output ${d['actualOutput']} | Defect $total'),
           trailing:const Icon(Icons.chevron_right)));
       });
