@@ -13,6 +13,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Preserve latest Flutter source from repository
+        run: |
+          mkdir -p /tmp/gpm-repo-lib
+          cp -a lib/. /tmp/gpm-repo-lib/
+
       - name: Unpack application source
         run: |
           test -f Garment_Production_Monitoring_GitHub_Build.zip
@@ -21,6 +26,8 @@ jobs:
           PACKAGE_DIR="$(find /tmp/gpm-package -type d -name gpm_release -print -quit)"
           test -n "$PACKAGE_DIR"
           cp -a "$PACKAGE_DIR"/. .
+          mkdir -p lib
+          cp -a /tmp/gpm-repo-lib/. lib/
 
       - name: Install Flutter
         uses: subosito/flutter-action@v2
