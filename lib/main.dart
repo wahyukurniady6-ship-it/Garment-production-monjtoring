@@ -222,20 +222,33 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
     if(!form.currentState!.validate()) return;
     setState(()=>saving=true);
     try {
+      // Simpan nilai tetap sebelum operasi jaringan agar bisa dipulihkan
+      // secara eksplisit setelah Firestore mengonfirmasi penyimpanan.
+      final keepStyle = style.text.trim();
+      final keepTarget = target.text.trim();
+      final keepDate = date;
+      final keepLine = line;
+      final keepShift = shift;
+      final savedOutput = val(output);
       final defects=<String,int>{for(final e in defectCtrls.entries) if(val(e.value)>0)e.key:val(e.value)};
       await FirebaseFirestore.instance.collection('production_entries').add({
-        'date':DateFormat('yyyy-MM-dd').format(date),'shift':shift,'line':line,
-        'style':style.text.trim(),'target':val(target),'actualOutput':val(output),
+        'date':DateFormat('yyyy-MM-dd').format(keepDate),'shift':keepShift,'line':keepLine,
+        'style':keepStyle,'target':int.parse(keepTarget),'actualOutput':savedOutput,
         'defects':defects,'createdAt':FieldValue.serverTimestamp(),
         'createdBy':FirebaseAuth.instance.currentUser?.uid,
       });
-      if(mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Data produksi berhasil disimpan')));
-        // Pertahankan tanggal, line, shift, nama style, dan target
-        // agar input berikutnya untuk style yang sama dapat langsung dilakukan.
-        // Hanya kosongkan actual output dan reset jumlah defect.
+      if(mounted){
+        // Pulihkan field identitas produksi; kosongkan hanya input harian.
+        style.text = keepStyle;
+        target.text = keepTarget;
+        date = keepDate;
+        line = keepLine;
+        shift = keepShift;
         output.clear();
         for(final c in defectCtrls.values){c.text='0';}
-        setState((){});}
+        setState((){});
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Data produksi berhasil disimpan. Style dan target tetap tersimpan.')));
+      }
     } catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Gagal menyimpan: $e')));}
     finally{if(mounted)setState(()=>saving=false);}
   }
