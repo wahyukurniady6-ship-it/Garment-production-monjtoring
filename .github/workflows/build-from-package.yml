@@ -50,6 +50,11 @@ jobs:
                   raise SystemExit('Could not find intl dependency in pubspec.yaml')
               s = s.replace(anchor, anchor + ''.join(missing), 1)
               p.write_text(s)
+          if 'dependency_overrides:' not in s:
+              s += '\ndependency_overrides:\n  archive: ^4.4.0\n'
+          elif '  archive:' not in s:
+              s += '\n  archive: ^4.4.0\n'
+          p.write_text(s)
           PY
 
       - name: Install Flutter
