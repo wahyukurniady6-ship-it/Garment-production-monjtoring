@@ -218,7 +218,7 @@ class ProductionFormPage extends StatefulWidget {
 class _ProductionFormPageState extends State<ProductionFormPage> {
   final form=GlobalKey<FormState>();
   final style=TextEditingController(), target=TextEditingController(), output=TextEditingController();
-  final defectNames=['Broken Stitch','Skip Stitch','Run Off Stitch','Open Seam','Oil Stain','Dirty','Uneven Stitch','Puckering','Other'];
+  final defectNames=['Broken Stitch','Skip Stitch','Run Off Stitch','Open Seam','Oil Stain','Dirty','Uneven Stitch','Puckering','Other','Hole','Shading','Pleat','Bubbling','Hi-Low','Poor Shape','Unbalanced Stitch','Raw Edge','Twisting','Measurement Defect'];
   final defectCtrls=<String,TextEditingController>{};
   String line='Line 1', shift='A';
   bool get isOperator => (widget.profile['role'] as String? ?? 'operator') == 'operator';
@@ -327,6 +327,17 @@ class HistoryPage extends StatelessWidget {
 }
 
 
+String _excelColumnName(int column) {
+  var n = column;
+  var result = '';
+  while (n > 0) {
+    final remainder = (n - 1) % 26;
+    result = String.fromCharCode(65 + remainder) + result;
+    n = (n - 1) ~/ 26;
+  }
+  return result;
+}
+
 Future<void> exportProductionExcel(
   BuildContext context,
   List<QueryDocumentSnapshot<Map<String, dynamic>>> documents, {
@@ -394,14 +405,18 @@ Future<void> exportProductionExcel(
       'Tanggal', 'Line', 'Shift', 'Style', 'Target', 'Actual Output',
       'Total Defect', 'Defect Rate (%)', 'Broken Stitch', 'Skip Stitch',
       'Run Off Stitch', 'Open Seam', 'Oil Stain', 'Dirty',
-      'Uneven Stitch', 'Puckering', 'Other'
+      'Uneven Stitch', 'Puckering', 'Other', 'Hole', 'Shading', 'Pleat',
+      'Bubbling', 'Hi-Low', 'Poor Shape', 'Unbalanced Stitch', 'Raw Edge',
+      'Twisting', 'Measurement Defect'
     ];
     for (var c = 0; c < headers.length; c++) {
       production.getRangeByIndex(1, c + 1).setText(headers[c]);
     }
     final defectNames = [
       'Broken Stitch', 'Skip Stitch', 'Run Off Stitch', 'Open Seam',
-      'Oil Stain', 'Dirty', 'Uneven Stitch', 'Puckering', 'Other'
+      'Oil Stain', 'Dirty', 'Uneven Stitch', 'Puckering', 'Other',
+      'Hole', 'Shading', 'Pleat', 'Bubbling', 'Hi-Low', 'Poor Shape',
+      'Unbalanced Stitch', 'Raw Edge', 'Twisting', 'Measurement Defect'
     ];
     final lineOutput = <String, int>{};
     final lineDefects = <String, int>{};
@@ -527,7 +542,7 @@ Future<void> exportProductionExcel(
     for (var i = 0; i < defectNames.length; i++) {
       final r = i + 7;
       dashboard.getRangeByIndex(r, 7).setText(defectNames[i]);
-      final sourceCol = String.fromCharCode('I'.codeUnitAt(0) + i);
+      final sourceCol = _excelColumnName(9 + i);
       dashboard.getRangeByIndex(r, 8).setFormula(
         '=IF(\$B\$3="All Lines",SUM(\'Production Data\'!\$$sourceCol\$2:\$$sourceCol\$${rows.length + 1}),SUMIF(\'Production Data\'!\$B\$2:\$B\$${rows.length + 1},\$B\$3,\'Production Data\'!\$$sourceCol\$2:\$$sourceCol\$${rows.length + 1}))');
     }
@@ -563,7 +578,7 @@ Future<void> exportProductionExcel(
 
     final selectedLineDefectChart = outputCharts.add();
     selectedLineDefectChart.chartType = office.ExcelChartType.bar;
-    selectedLineDefectChart.dataRange = dashboard.getRangeByName('G6:H15');
+    selectedLineDefectChart.dataRange = dashboard.getRangeByName('G6:H${6 + defectNames.length}');
     selectedLineDefectChart.isSeriesInRows = false;
     selectedLineDefectChart.chartTitle = 'Defect Type - Selected Line';
     selectedLineDefectChart.topRow = 10;
