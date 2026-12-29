@@ -491,25 +491,47 @@ Future<void> exportProductionExcel(
     dashboard.getRangeByName('B2').setText(startDate == null
       ? 'Semua tanggal'
       : '${DateFormat('dd/MM/yyyy').format(startDate)} - ${DateFormat('dd/MM/yyyy').format(endDate!)}');
-    dashboard.getRangeByName('A4').setText('KPI');
-    dashboard.getRangeByName('B4').setText('Value');
-    dashboard.getRangeByName('A5').setText('Total Output');
-    dashboard.getRangeByName('B5').setNumber(totalOutput.toDouble());
-    dashboard.getRangeByName('A6').setText('Total Defect');
-    dashboard.getRangeByName('B6').setNumber(totalDefects.toDouble());
-    dashboard.getRangeByName('A7').setText('Defect Rate (%)');
-    dashboard.getRangeByName('B7').setNumber(
-      totalOutput + totalDefects == 0 ? 0 : 100 * totalDefects / (totalOutput + totalDefects));
-    dashboard.getRangeByName('D4').setText('Top 3 Defect');
-    dashboard.getRangeByName('D5').setText('Jenis Defect');
-    dashboard.getRangeByName('E5').setText('Jumlah');
+
+    // Interactive line selector. Changing B3 recalculates the KPI and defect chart.
+    dashboard.getRangeByName('A3').setText('Pilih Line');
+    dashboard.getRangeByName('B3').setText('All Lines');
+    final lineOptions = <String>['All Lines', ...lines];
+    dashboard.getRangeByName('B3').dataValidation.listOfValues = lineOptions;
+    dashboard.getRangeByName('B3').cellStyle.backColor = '#FFF2CC';
+    dashboard.getRangeByName('B3').cellStyle.bold = true;
+
+    dashboard.getRangeByName('A5').setText('KPI');
+    dashboard.getRangeByName('B5').setText('Value');
+    dashboard.getRangeByName('A6').setText('Total Output');
+    dashboard.getRangeByName('A7').setText('Total Defect');
+    dashboard.getRangeByName('A8').setText('Defect Rate (%)');
+    final lineCriteria = 'IF(\$B\$3="All Lines","*",\$B\$3)';
+    dashboard.getRangeByName('B6').setFormula(
+      '=IF(\$B\$3="All Lines",SUM(\'Production Data\'!\$F\$2:\$F\$${rows.length + 1}),SUMIF(\'Production Data\'!\$B\$2:\$B\$${rows.length + 1},\$B\$3,\'Production Data\'!\$F\$2:\$F\$${rows.length + 1}))');
+    dashboard.getRangeByName('B7').setFormula(
+      '=IF(\$B\$3="All Lines",SUM(\'Production Data\'!\$G\$2:\$G\$${rows.length + 1}),SUMIF(\'Production Data\'!\$B\$2:\$B\$${rows.length + 1},\$B\$3,\'Production Data\'!\$G\$2:\$G\$${rows.length + 1}))');
+    dashboard.getRangeByName('B8').setFormula('=IF(B6+B7=0,0,100*B7/(B6+B7))');
+
+    dashboard.getRangeByName('D5').setText('Top 3 Defect (Semua Line)');
+    dashboard.getRangeByName('D6').setText('Jenis Defect');
+    dashboard.getRangeByName('E6').setText('Jumlah');
     for (var i = 0; i < 3 && i < sortedDefects.length; i++) {
-      dashboard.getRangeByIndex(6 + i, 4).setText(sortedDefects[i].key);
-      dashboard.getRangeByIndex(6 + i, 5).setNumber(sortedDefects[i].value.toDouble());
+      dashboard.getRangeByIndex(7 + i, 4).setText(sortedDefects[i].key);
+      dashboard.getRangeByIndex(7 + i, 5).setNumber(sortedDefects[i].value.toDouble());
     }
-    dashboard.getRangeByName('A4:B4').cellStyle = headerStyle;
-    dashboard.getRangeByName('D4:E4').cellStyle = headerStyle;
-    dashboard.getRangeByName('A10').setText('Output per Line');
+
+    // Dynamic defect breakdown for the selected line.
+    dashboard.getRangeByName('G5').setText('Defect berdasarkan pilihan Line');
+    dashboard.getRangeByName('G6').setText('Jenis Defect');
+    dashboard.getRangeByName('H6').setText('Jumlah');
+    for (var i = 0; i < defectNames.length; i++) {
+      final r = i + 7;
+      dashboard.getRangeByIndex(r, 7).setText(defectNames[i]);
+      final sourceCol = String.fromCharCode('I'.codeUnitAt(0) + i);
+      dashboard.getRangeByIndex(r, 8).setFormula(
+        '=IF(\$B\$3="All Lines",SUM(\'Production Data\'!\$$sourceCol\$2:\$$sourceCol\$${rows.length + 1}),SUMIF(\'Production Data\'!\$B\$2:\$B\$${rows.length + 1},\$B\$3,\'Production Data\'!\$$sourceCol\$2:\$$sourceCol\$${rows.length + 1}))');
+    }
+
     final outputCharts = office.ChartCollection(dashboard);
     final outputChart = outputCharts.add();
     outputChart.chartType = office.ExcelChartType.column;
@@ -538,10 +560,23 @@ Future<void> exportProductionExcel(
     defectChart.leftColumn = 1;
     defectChart.bottomRow = 46;
     defectChart.rightColumn = 9;
-    dashboard.charts = outputCharts;
-    dashboard.getRangeByName('A1').cellStyle = headerStyle;
-    dashboard.getRangeByName('A1:E7').autoFitColumns();
 
+    final selectedLineDefectChart = outputCharts.add();
+    selectedLineDefectChart.chartType = office.ExcelChartType.bar;
+    selectedLineDefectChart.dataRange = dashboard.getRangeByName('G6:H15');
+    selectedLineDefectChart.isSeriesInRows = false;
+    selectedLineDefectChart.chartTitle = 'Defect Type - Selected Line';
+    selectedLineDefectChart.topRow = 10;
+    selectedLineDefectChart.leftColumn = 10;
+    selectedLineDefectChart.bottomRow = 27;
+    selectedLineDefectChart.rightColumn = 18;
+
+    dashboard.charts = outputCharts;
+    dashboard.getRangeByName('A5:B5').cellStyle = headerStyle;
+    dashboard.getRangeByName('D5:E6').cellStyle = headerStyle;
+    dashboard.getRangeByName('G5:H6').cellStyle = headerStyle;
+    dashboard.getRangeByName('A1').cellStyle = headerStyle;
+    dashboard.getRangeByName('A1:H15').autoFitColumns();
     final bytes = Uint8List.fromList(workbook.saveAsStream());
     workbook.dispose();
     final fileName = 'Garment_Production_Report_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}';
