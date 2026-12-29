@@ -3,9 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
+import 'dart:typed_data';
+import 'package:file_saver/file_saver.dart';
 import 'package:syncfusion_flutter_xlsio/xlsio.dart' as xls;
 import 'package:syncfusion_officechart/officechart.dart' as office;
 
@@ -543,16 +542,19 @@ Future<void> exportProductionExcel(
     dashboard.getRangeByName('A1').cellStyle = headerStyle;
     dashboard.getRangeByName('A1:E7').autoFitColumns();
 
-    final bytes = workbook.saveAsStream();
+    final bytes = Uint8List.fromList(workbook.saveAsStream());
     workbook.dispose();
-    final directory = await getTemporaryDirectory();
-    final fileName = 'Garment_Production_Report_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.xlsx';
-    final file = File('${directory.path}/$fileName');
-    await file.writeAsBytes(bytes, flush: true);
-    await Share.shareXFiles([XFile(file.path)], text: 'Laporan produksi garment dan Dashboard');
+    final fileName = 'Garment_Production_Report_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}';
+    final savedLocation = await FileSaver.instance.saveToDownloads(
+      name: fileName,
+      bytes: bytes,
+      fileExtension: 'xlsx',
+      mimeType: MimeType.microsoftExcel,
+      subfolder: 'Garment Production Reports',
+    );
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('File Excel siap dibagikan atau disimpan.')),
+        SnackBar(content: Text('Laporan Excel berhasil disimpan ke folder Download/Garment Production Reports. Lokasi: $savedLocation')),
       );
     }
   } catch (e) {
