@@ -38,14 +38,14 @@ jobs:
           p = Path('pubspec.yaml')
           s = p.read_text()
           required = {
-              'syncfusion_flutter_xlsio': '  syncfusion_flutter_xlsio: ^28.2.12\\n',
-              'syncfusion_officechart': '  syncfusion_officechart: ^28.2.6\\n',
-              'path_provider': '  path_provider: ^2.1.5\\n',
-              'share_plus': '  share_plus: ^10.1.4\\n',
+              'syncfusion_flutter_xlsio': '  syncfusion_flutter_xlsio: ^28.2.12\n',
+              'syncfusion_officechart': '  syncfusion_officechart: ^28.2.6\n',
+              'path_provider': '  path_provider: ^2.1.5\n',
+              'share_plus': '  share_plus: ^10.1.4\n',
           }
           missing = [line for key, line in required.items() if key + ':' not in s]
           if missing:
-              anchor = '  intl: ^0.19.0\\n'
+              anchor = '  intl: ^0.19.0\n'
               if anchor not in s:
                   raise SystemExit('Could not find intl dependency in pubspec.yaml')
               s = s.replace(anchor, anchor + ''.join(missing), 1)
