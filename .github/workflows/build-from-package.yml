@@ -42,7 +42,7 @@ jobs:
               'syncfusion_officechart': '  syncfusion_officechart: ^28.2.6\n',
               'path_provider': '  path_provider: ^2.1.5\n',
               'share_plus': '  share_plus: ^10.1.4\n',
-              'file_saver': '  file_saver: ^0.7.0\\n',
+              'file_saver': '  file_saver: ^0.7.0\n',
           }
           missing = [line for key, line in required.items() if key + ':' not in s]
           if missing:
