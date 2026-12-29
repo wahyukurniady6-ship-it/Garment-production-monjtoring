@@ -3,6 +3,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:syncfusion_flutter_xlsio/xlsio.dart' as xls;
+import 'package:syncfusion_officechart/officechart.dart' as office;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -158,6 +163,13 @@ class DashboardPage extends StatelessWidget {
           _metric('Defect Rate',double.parse(pct.toStringAsFixed(2)),Icons.percent,suffix:'%'),
           _metric('Data Masuk',docs.length,Icons.receipt_long),
         ]),
+        const SizedBox(height:16),
+        SizedBox(width:double.infinity, child: FilledButton.icon(
+          onPressed: () => exportProductionExcel(context, docs,
+            isAdmin: role != 'operator', assignedLine: line),
+          icon: const Icon(Icons.download),
+          label: const Text('DOWNLOAD LAPORAN EXCEL + DASHBOARD'),
+        )),
         const SizedBox(height:20),
         Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -222,14 +234,12 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
     if(!form.currentState!.validate()) return;
     setState(()=>saving=true);
     try {
-      // Simpan nilai tetap sebelum operasi jaringan agar bisa dipulihkan
-      // secara eksplisit setelah Firestore mengonfirmasi penyimpanan.
-      final keepStyle = style.text.trim();
-      final keepTarget = target.text.trim();
-      final keepDate = date;
-      final keepLine = line;
-      final keepShift = shift;
-      final savedOutput = val(output);
+      final keepStyle=style.text.trim();
+      final keepTarget=target.text.trim();
+      final keepDate=date;
+      final keepLine=line;
+      final keepShift=shift;
+      final savedOutput=val(output);
       final defects=<String,int>{for(final e in defectCtrls.entries) if(val(e.value)>0)e.key:val(e.value)};
       await FirebaseFirestore.instance.collection('production_entries').add({
         'date':DateFormat('yyyy-MM-dd').format(keepDate),'shift':keepShift,'line':keepLine,
@@ -238,16 +248,15 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
         'createdBy':FirebaseAuth.instance.currentUser?.uid,
       });
       if(mounted){
-        // Pulihkan field identitas produksi; kosongkan hanya input harian.
-        style.text = keepStyle;
-        target.text = keepTarget;
-        date = keepDate;
-        line = keepLine;
-        shift = keepShift;
+        style.text=keepStyle;
+        target.text=keepTarget;
+        date=keepDate;
+        line=keepLine;
+        shift=keepShift;
         output.clear();
         for(final c in defectCtrls.values){c.text='0';}
         setState((){});
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Data produksi berhasil disimpan. Style dan target tetap tersimpan.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Data produksi berhasil disimpan; style dan target tetap tersimpan')));
       }
     } catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Gagal menyimpan: $e')));}
     finally{if(mounted)setState(()=>saving=false);}
@@ -300,31 +309,257 @@ class HistoryPage extends StatelessWidget {
       query = query.where('line', isEqualTo: profile['line']);
     }
     return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-    // Jangan gunakan orderBy di server bersama filter line: itu dapat
-    // memerlukan composite index Firestore dan membuat halaman terus loading.
-    stream:query.limit(200).snapshots(),
+    stream:query.orderBy('createdAt',descending:true).limit(200).snapshots(),
     builder:(context,snap){
-      if(snap.hasError)return Center(child:Padding(
-        padding:const EdgeInsets.all(20),
-        child:Text('Riwayat gagal dimuat. Periksa koneksi dan izin akun.\\n\\nDetail: ${snap.error}',textAlign:TextAlign.center)));
       if(!snap.hasData)return const Center(child:CircularProgressIndicator());
-      final docs=[...snap.data!.docs];
-      docs.sort((a,b){
-        final at=a.data()['createdAt']; final bt=b.data()['createdAt'];
-        final am=at is Timestamp ? at.millisecondsSinceEpoch : 0;
-        final bm=bt is Timestamp ? bt.millisecondsSinceEpoch : 0;
-        return bm.compareTo(am);
-      });
+      if(snap.hasError)return Center(child:Text('Error: ${snap.error}'));
+      final docs=snap.data!.docs;
       if(docs.isEmpty)return const Center(child:Text('Belum ada riwayat input.'));
       return ListView.builder(padding:const EdgeInsets.all(12),itemCount:docs.length,itemBuilder:(c,i){
         final d=docs[i].data();
         final defects=Map<String,dynamic>.from(d['defects']??{});
         final total=defects.values.fold<int>(0,(a,v)=>a+(v as num).toInt());
-        return Card(child:ListTile(
-          title:Text('${d['line']} • ${d['style']}'),
+        return Card(child:ListTile(title:Text('${d['line']} • ${d['style']}'),
           subtitle:Text('${d['date']} | Shift ${d['shift']} | Output ${d['actualOutput']} | Defect $total'),
           trailing:const Icon(Icons.chevron_right)));
       });
     });
+  }
+}
+
+
+Future<void> exportProductionExcel(
+  BuildContext context,
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> documents, {
+  required bool isAdmin,
+  String? assignedLine,
+}) async {
+  DateTime? startDate;
+  DateTime? endDate;
+  final range = await showDateRangePicker(
+    context: context,
+    firstDate: DateTime(2020),
+    lastDate: DateTime(2035),
+    helpText: 'Pilih periode laporan (Batal = semua tanggal)',
+  );
+  if (range != null) {
+    startDate = DateTime(range.start.year, range.start.month, range.start.day);
+    endDate = DateTime(range.end.year, range.end.month, range.end.day, 23, 59, 59);
+  }
+
+  String? selectedLine = assignedLine;
+  if (isAdmin) {
+    selectedLine = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Pilih Line untuk Excel'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, '__ALL__'),
+            child: const Text('Semua Line (1–22)'),
+          ),
+          ...List.generate(22, (i) => SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'Line ${i + 1}'),
+            child: Text('Line ${i + 1}'),
+          )),
+        ],
+      ),
+    );
+    if (selectedLine == null) return;
+  }
+
+  final rows = <Map<String, dynamic>>[];
+  for (final doc in documents) {
+    final data = doc.data();
+    final dateText = (data['date'] ?? '').toString();
+    DateTime? parsedDate = DateTime.tryParse(dateText);
+    if (startDate != null && parsedDate != null && parsedDate.isBefore(startDate)) continue;
+    if (endDate != null && parsedDate != null && parsedDate.isAfter(endDate)) continue;
+    if (selectedLine != null && selectedLine != '__ALL__' && data['line'] != selectedLine) continue;
+    rows.add(data);
+  }
+  if (rows.isEmpty) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak ada data pada filter yang dipilih.')),
+      );
+    }
+    return;
+  }
+
+  try {
+    final workbook = xls.Workbook();
+    final production = workbook.worksheets[0];
+    production.name = 'Production Data';
+    final headers = <String>[
+      'Tanggal', 'Line', 'Shift', 'Style', 'Target', 'Actual Output',
+      'Total Defect', 'Defect Rate (%)', 'Broken Stitch', 'Skip Stitch',
+      'Run Off Stitch', 'Open Seam', 'Oil Stain', 'Dirty',
+      'Uneven Stitch', 'Puckering', 'Other'
+    ];
+    for (var c = 0; c < headers.length; c++) {
+      production.getRangeByIndex(1, c + 1).setText(headers[c]);
+    }
+    final defectNames = [
+      'Broken Stitch', 'Skip Stitch', 'Run Off Stitch', 'Open Seam',
+      'Oil Stain', 'Dirty', 'Uneven Stitch', 'Puckering', 'Other'
+    ];
+    final lineOutput = <String, int>{};
+    final lineDefects = <String, int>{};
+    final defectTotals = <String, int>{for (final n in defectNames) n: 0};
+    var totalOutput = 0;
+    var totalDefects = 0;
+
+    for (var i = 0; i < rows.length; i++) {
+      final d = rows[i];
+      final defectMap = Map<String, dynamic>.from(d['defects'] ?? {});
+      final qtyByType = <String, int>{
+        for (final n in defectNames) n: ((defectMap[n] as num?) ?? 0).toInt()
+      };
+      final out = ((d['actualOutput'] as num?) ?? 0).toInt();
+      final defect = qtyByType.values.fold<int>(0, (a, b) => a + b);
+      final lineName = (d['line'] ?? 'Unknown').toString();
+      totalOutput += out;
+      totalDefects += defect;
+      lineOutput[lineName] = (lineOutput[lineName] ?? 0) + out;
+      lineDefects[lineName] = (lineDefects[lineName] ?? 0) + defect;
+      for (final n in defectNames) {
+        defectTotals[n] = (defectTotals[n] ?? 0) + qtyByType[n]!;
+      }
+      final excelRow = i + 2;
+      final values = <Object?>[
+        d['date'] ?? '', lineName, d['shift'] ?? '', d['style'] ?? '',
+        ((d['target'] as num?) ?? 0).toInt(), out, defect,
+        out + defect == 0 ? 0 : (100 * defect / (out + defect)),
+        ...defectNames.map((n) => qtyByType[n]),
+      ];
+      for (var c = 0; c < values.length; c++) {
+        final cell = production.getRangeByIndex(excelRow, c + 1);
+        final value = values[c];
+        if (value is num) {
+          cell.setNumber(value.toDouble());
+        } else {
+          cell.setText(value?.toString() ?? '');
+        }
+      }
+    }
+
+    final headerStyle = workbook.styles.add('HeaderStyle');
+    headerStyle.bold = true;
+    headerStyle.backColor = '#145A72';
+    headerStyle.fontColor = '#FFFFFF';
+    headerStyle.hAlign = xls.HAlignType.center;
+    production.getRangeByIndex(1, 1, 1, headers.length).cellStyle = headerStyle;
+    production.getRangeByIndex(1, 1, rows.length + 1, headers.length).autoFitColumns();
+
+    final defectSheet = workbook.worksheets.addWithName('Defect Analysis');
+    defectSheet.getRangeByName('A1').setText('Jenis Defect');
+    defectSheet.getRangeByName('B1').setText('Total PCS');
+    var defectRow = 2;
+    final sortedDefects = defectTotals.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    for (final entry in sortedDefects) {
+      defectSheet.getRangeByIndex(defectRow, 1).setText(entry.key);
+      defectSheet.getRangeByIndex(defectRow, 2).setNumber(entry.value.toDouble());
+      defectRow++;
+    }
+    defectSheet.getRangeByIndex(1, 1, 1, 2).cellStyle = headerStyle;
+    defectSheet.getRangeByIndex(1, 1, defectRow, 2).autoFitColumns();
+
+    final lineSheet = workbook.worksheets.addWithName('Line Summary');
+    final lineHeaders = ['Line', 'Total Output', 'Total Defect', 'Defect Rate (%)'];
+    for (var c = 0; c < lineHeaders.length; c++) {
+      lineSheet.getRangeByIndex(1, c + 1).setText(lineHeaders[c]);
+    }
+    final lines = List.generate(22, (i) => 'Line ${i + 1}');
+    for (var i = 0; i < lines.length; i++) {
+      final name = lines[i];
+      final out = lineOutput[name] ?? 0;
+      final def = lineDefects[name] ?? 0;
+      final r = i + 2;
+      lineSheet.getRangeByIndex(r, 1).setText(name);
+      lineSheet.getRangeByIndex(r, 2).setNumber(out.toDouble());
+      lineSheet.getRangeByIndex(r, 3).setNumber(def.toDouble());
+      lineSheet.getRangeByIndex(r, 4).setNumber(
+        out + def == 0 ? 0 : 100 * def / (out + def));
+    }
+    lineSheet.getRangeByIndex(1, 1, 1, 4).cellStyle = headerStyle;
+    lineSheet.getRangeByIndex(1, 1, 23, 4).autoFitColumns();
+
+    final dashboard = workbook.worksheets.addWithName('Dashboard');
+    dashboard.getRangeByName('A1').setText('GARMENT PRODUCTION MONITORING');
+    dashboard.getRangeByName('A2').setText('Periode');
+    dashboard.getRangeByName('B2').setText(startDate == null
+      ? 'Semua tanggal'
+      : '${DateFormat('dd/MM/yyyy').format(startDate)} - ${DateFormat('dd/MM/yyyy').format(endDate!)}');
+    dashboard.getRangeByName('A4').setText('KPI');
+    dashboard.getRangeByName('B4').setText('Value');
+    dashboard.getRangeByName('A5').setText('Total Output');
+    dashboard.getRangeByName('B5').setNumber(totalOutput.toDouble());
+    dashboard.getRangeByName('A6').setText('Total Defect');
+    dashboard.getRangeByName('B6').setNumber(totalDefects.toDouble());
+    dashboard.getRangeByName('A7').setText('Defect Rate (%)');
+    dashboard.getRangeByName('B7').setNumber(
+      totalOutput + totalDefects == 0 ? 0 : 100 * totalDefects / (totalOutput + totalDefects));
+    dashboard.getRangeByName('D4').setText('Top 3 Defect');
+    dashboard.getRangeByName('D5').setText('Jenis Defect');
+    dashboard.getRangeByName('E5').setText('Jumlah');
+    for (var i = 0; i < 3 && i < sortedDefects.length; i++) {
+      dashboard.getRangeByIndex(6 + i, 4).setText(sortedDefects[i].key);
+      dashboard.getRangeByIndex(6 + i, 5).setNumber(sortedDefects[i].value.toDouble());
+    }
+    dashboard.getRangeByName('A4:B4').cellStyle = headerStyle;
+    dashboard.getRangeByName('D4:E4').cellStyle = headerStyle;
+    dashboard.getRangeByName('A10').setText('Output per Line');
+    final outputCharts = office.ChartCollection(dashboard);
+    final outputChart = outputCharts.add();
+    outputChart.chartType = office.ExcelChartType.column;
+    outputChart.dataRange = lineSheet.getRangeByName('A1:B23');
+    outputChart.isSeriesInRows = false;
+    outputChart.chartTitle = 'Output per Line';
+    outputChart.topRow = 10;
+    outputChart.leftColumn = 1;
+    outputChart.bottomRow = 27;
+    outputChart.rightColumn = 9;
+
+    final defectChartData = workbook.worksheets.addWithName('Defect Chart Data');
+    defectChartData.getRangeByIndex(1, 1).setText('Line');
+    defectChartData.getRangeByIndex(1, 2).setText('Total Defect');
+    for (var i = 0; i < lines.length; i++) {
+      defectChartData.getRangeByIndex(i + 2, 1).setText(lines[i]);
+      defectChartData.getRangeByIndex(i + 2, 2).setNumber((lineDefects[lines[i]] ?? 0).toDouble());
+    }
+    defectChartData.getRangeByIndex(1, 1, 1, 2).cellStyle = headerStyle;
+    final defectChart = outputCharts.add();
+    defectChart.chartType = office.ExcelChartType.column;
+    defectChart.dataRange = defectChartData.getRangeByName('A1:B23');
+    defectChart.isSeriesInRows = false;
+    defectChart.chartTitle = 'Defect per Line';
+    defectChart.topRow = 29;
+    defectChart.leftColumn = 1;
+    defectChart.bottomRow = 46;
+    defectChart.rightColumn = 9;
+    dashboard.charts = outputCharts;
+    dashboard.getRangeByName('A1').cellStyle = headerStyle;
+    dashboard.getRangeByName('A1:E7').autoFitColumns();
+
+    final bytes = workbook.saveAsStream();
+    workbook.dispose();
+    final directory = await getTemporaryDirectory();
+    final fileName = 'Garment_Production_Report_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.xlsx';
+    final file = File('${directory.path}/$fileName');
+    await file.writeAsBytes(bytes, flush: true);
+    await Share.shareXFiles([XFile(file.path)], text: 'Laporan produksi garment dan Dashboard');
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('File Excel siap dibagikan atau disimpan.')),
+      );
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membuat Excel: $e')),
+      );
+    }
   }
 }
