@@ -234,6 +234,16 @@ class DashboardPage extends StatelessWidget {
         ),
       );
 
+      final topDefectChartItems = top3.map((e) => <String, dynamic>{
+        'label': e.key, 'value': e.value,
+      }).toList();
+      final highestChartItems = top3HighestLines.map((e) => <String, dynamic>{
+        'label': e['line'], 'value': e['rate'],
+      }).toList();
+      final lowestChartItems = top3LowestLines.map((e) => <String, dynamic>{
+        'label': e['line'], 'value': e['rate'],
+      }).toList();
+
       return ListView(padding:const EdgeInsets.all(16),children:[
         Container(
           padding: const EdgeInsets.all(20),
@@ -268,16 +278,8 @@ class DashboardPage extends StatelessWidget {
           label: const Text('DOWNLOAD LAPORAN EXCEL + DASHBOARD'),
         )),
         const SizedBox(height:20),
-        Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(
-          crossAxisAlignment:CrossAxisAlignment.start,children:[
-            const Text('TOP 3 DEFECT TERTINGGI',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),
-            const SizedBox(height:12),
-            if(top3.isEmpty) const Text('Belum ada data defect.'),
-            ...top3.asMap().entries.map((e)=>ListTile(
-              leading:CircleAvatar(child:Text('${e.key+1}')),
-              title:Text(e.value.key), trailing:Text('${e.value.value} pcs',
-                style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16))))
-          ]))),
+        _barRankingChart('GRAFIK 3 DEFECT TERTINGGI', topDefectChartItems,
+          'label', 'value', const Color(0xffD64545), ' pcs'),
         if (role != 'operator') ...[
           const SizedBox(height:12),
           lineRankingCard('TOP 3 LINE DEFECT TERTINGGI', Icons.trending_up, top3HighestLines,
@@ -285,6 +287,12 @@ class DashboardPage extends StatelessWidget {
           const SizedBox(height:8),
           lineRankingCard('TOP 3 LINE DEFECT TERENDAH', Icons.trending_down, top3LowestLines,
             accent: const Color(0xff16845B), tint: const Color(0xffeaf7f0)),
+          const SizedBox(height: 8),
+          _barRankingChart('GRAFIK LINE DEFECT TERTINGGI', highestChartItems,
+            'label', 'value', const Color(0xffC83D4D), '%'),
+          const SizedBox(height: 8),
+          _barRankingChart('GRAFIK LINE DEFECT TERENDAH', lowestChartItems,
+            'label', 'value', const Color(0xff16845B), '%'),
         ],
         const SizedBox(height:12),
         Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(
@@ -306,6 +314,41 @@ class DashboardPage extends StatelessWidget {
       ]);
     });
   }
+  Widget _barRankingChart(String title, List<Map<String, dynamic>> items,
+      String labelKey, String valueKey, Color accent, String suffix) {
+    final maxValue = items.fold<double>(0, (m, item) {
+      final v = (item[valueKey] as num? ?? 0).toDouble();
+      return v > m ? v : m;
+    });
+    return Card(child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 14),
+        if (items.isEmpty) const Text('Belum ada data.'),
+        ...items.map((item) {
+          final value = (item[valueKey] as num? ?? 0).toDouble();
+          final fraction = maxValue <= 0 ? 0.0 : value / maxValue;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 13),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(item[labelKey].toString(),
+                  style: const TextStyle(fontWeight: FontWeight.w600))),
+                Text('${value.toStringAsFixed(suffix == '%' ? 2 : 0)}$suffix',
+                  style: TextStyle(color: accent, fontWeight: FontWeight.bold)),
+              ]),
+              const SizedBox(height: 6),
+              ClipRRect(borderRadius: BorderRadius.circular(20),
+                child: LinearProgressIndicator(value: fraction, minHeight: 12,
+                  backgroundColor: accent.withOpacity(0.12), color: accent)),
+            ]),
+          );
+        }),
+      ]),
+    ));
+  }
+
   Widget _metric(String title,num value,IconData icon,{String suffix='',
     required Color accent, required Color tint})=>SizedBox(
     width:210,child:Card(child:Container(
