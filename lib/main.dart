@@ -155,6 +155,60 @@ class DashboardPage extends StatelessWidget {
       final top=totals.entries.toList()..sort((a,b)=>b.value.compareTo(a.value));
       final top3=top.take(3).toList();
       final pct=output+defects==0?0:100*defects/(output+defects);
+
+      // Ranking seluruh line berdasarkan defect rate, bukan jumlah defect mentah.
+      final linePerformance = List.generate(22, (i) {
+        final name = 'Line ${i + 1}';
+        var lineOutput = 0;
+        var lineDefects = 0;
+        for (final d in docs.where((doc) => doc.data()['line'] == name)) {
+          final m = d.data();
+          lineOutput += (m['actualOutput'] as num? ?? 0).toInt();
+          final defectMap = Map<String, dynamic>.from(m['defects'] ?? {});
+          lineDefects += defectMap.values.fold<int>(
+            0, (sum, value) => sum + (value as num? ?? 0).toInt());
+        }
+        final rate = lineOutput + lineDefects == 0
+            ? 0.0 : 100 * lineDefects / (lineOutput + lineDefects);
+        return {'line': name, 'output': lineOutput,
+          'defects': lineDefects, 'rate': rate};
+      }).where((item) => ((item['output'] as int) + (item['defects'] as int)) > 0).toList();
+      final highestLines = [...linePerformance]
+        ..sort((a, b) => (b['rate'] as double).compareTo(a['rate'] as double));
+      final lowestLines = [...linePerformance]
+        ..sort((a, b) => (a['rate'] as double).compareTo(b['rate'] as double));
+      final top3HighestLines = highestLines.take(3).toList();
+      final top3LowestLines = lowestLines.take(3).toList();
+
+      Widget lineRankingCard(String title, IconData icon,
+          List<Map<String, Object>> items) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(icon, color: const Color(0xff145a72)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(title,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+            ]),
+            const SizedBox(height: 8),
+            if (items.isEmpty) const Text('Belum ada data produksi.'),
+            ...items.asMap().entries.map((entry) {
+              final item = entry.value;
+              final rate = item['rate'] as double;
+              return ListTile(
+                dense: true,
+                leading: CircleAvatar(child: Text('${entry.key + 1}')),
+                title: Text(item['line'] as String),
+                subtitle: Text('Output: ${item['output']} pcs • Defect: ${item['defects']} pcs'),
+                trailing: Text('${rate.toStringAsFixed(2)}%',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              );
+            }),
+          ]),
+        ),
+      );
+
       return ListView(padding:const EdgeInsets.all(16),children:[
         Wrap(spacing:12,runSpacing:12,children:[
           _metric('Total Output',output,Icons.check_circle),
@@ -180,6 +234,12 @@ class DashboardPage extends StatelessWidget {
               title:Text(e.value.key), trailing:Text('${e.value.value} pcs',
                 style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16))))
           ]))),
+        if (role != 'operator') ...[
+          const SizedBox(height:12),
+          lineRankingCard('TOP 3 LINE DEFECT TERTINGGI', Icons.trending_up, top3HighestLines),
+          const SizedBox(height:8),
+          lineRankingCard('TOP 3 LINE DEFECT TERENDAH', Icons.trending_down, top3LowestLines),
+        ],
         const SizedBox(height:12),
         Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,children:[
