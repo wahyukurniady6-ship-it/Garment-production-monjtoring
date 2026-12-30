@@ -166,6 +166,7 @@ class DashboardPage extends StatelessWidget {
       final docs=snap.data!.docs;
       int output=0, defects=0;
       final totals=<String,int>{};
+      final partTotals=<String,int>{};
       for(final d in docs) {
         final m=d.data(); output+=(m['actualOutput'] as num? ?? 0).toInt();
         final map=Map<String,dynamic>.from(m['defects'] ?? {});
@@ -173,6 +174,9 @@ class DashboardPage extends StatelessWidget {
           final n=(e.value as num? ?? 0).toInt();
           defects+=n; totals[e.key]=(totals[e.key]??0)+n;
         }
+        final part=(m['garmentPart'] ?? 'Belum ditentukan').toString();
+        partTotals[part]=(partTotals[part]??0)+map.values.fold<int>(
+          0,(sum,value)=>sum+(value as num? ?? 0).toInt());
       }
       final top=totals.entries.toList()..sort((a,b)=>b.value.compareTo(a.value));
       final top3=top.take(3).toList();
@@ -346,6 +350,11 @@ class DashboardPage extends StatelessWidget {
           'label', 'value', const Color(0xffD64545), ' pcs'),
         const SizedBox(height:12),
         _pieDefectChart(totals),
+        const SizedBox(height:12),
+        _barRankingChart('GRAFIK DEFECT BERDASARKAN BAGIAN GARMENT',
+          (partTotals.entries.toList()..sort((a,b)=>b.value.compareTo(a.value)))
+            .map((e)=><String,dynamic>{'label':e.key,'value':e.value}).toList(),
+          'label','value',const Color(0xff7C5CBF),' pcs'),
 
         if (role != 'operator') ...[
           const SizedBox(height:12),
@@ -564,8 +573,10 @@ class ProductionFormPage extends StatefulWidget {
 class _ProductionFormPageState extends State<ProductionFormPage> {
   final form=GlobalKey<FormState>();
   final style=TextEditingController(), target=TextEditingController(), output=TextEditingController();
-  final defectNames=['Broken Stitch','Skip Stitch','Run Off Stitch','Open Seam','Oil Stain','Dirty','Uneven Stitch','Puckering','Other','Hole','Shading','Pleat','Bubbling','Hi-Low','Poor Shape','Unbalanced Stitch','Raw Edge','Twisting','Measurement Defect'];
+  final garmentParts=['Collar','Sleeve','Body','Hemming','Cuff','Placket','Pocket','Waist Band'];
+  final defectNames=['Broken Stitch','Skip Stitch','Run Off Stitch','Open Seam','Oil Stain','Dirty','Uneven Stitch','Puckering','Hole','Shading','Pleat','Bubbling','Hi-Low','Poor Shape','Unbalanced Stitch','Raw Edge','Twisting','Measurement Defect','Other'];
   final defectCtrls=<String,TextEditingController>{};
+  String garmentPart='Collar';
   String line='Line 1', shift='A';
   bool get isOperator => (widget.profile['role'] as String? ?? 'operator') == 'operator';
   String get assignedLine => widget.profile['line'] as String? ?? 'Line 1';
@@ -672,7 +683,7 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
       await FirebaseFirestore.instance.collection('production_entries').add({
         'date':DateFormat('yyyy-MM-dd').format(keepDate),'shift':keepShift,'line':keepLine,
         'style':keepStyle,'target':int.parse(keepTarget),'actualOutput':savedOutput,
-        'defects':defects,'createdAt':FieldValue.serverTimestamp(),
+        'garmentPart':garmentPart,'defects':defects,'createdAt':FieldValue.serverTimestamp(),
         'createdBy':FirebaseAuth.instance.currentUser?.uid,
       });
       if(mounted){
@@ -716,11 +727,24 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
         SizedBox(width:220,child:TextFormField(controller:target,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Target Produksi',border:OutlineInputBorder()),validator:numberText)),
         SizedBox(width:220,child:TextFormField(controller:output,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Actual Output',border:OutlineInputBorder()),validator:numberText)),
       ]),
-      const SizedBox(height:18),const Text('JUMLAH DEFECT (PCS)',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),
+      const SizedBox(height:18),
+      const Text('PILIH BAGIAN GARMENT',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),
+      const SizedBox(height:8),
+      DropdownButtonFormField<String>(
+        value:garmentPart,
+        decoration:const InputDecoration(labelText:'Posisi / Bagian Garment',border:OutlineInputBorder(),
+          prefixIcon:Icon(Icons.checkroom)),
+        items:garmentParts.map((part)=>DropdownMenuItem(value:part,child:Text(part))).toList(),
+        onChanged:(value)=>setState(()=>garmentPart=value ?? garmentPart),
+      ),
+      const SizedBox(height:12),
+      Text('JENIS DEFECT PADA $garmentPart (PCS)',
+        style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)),
       const SizedBox(height:8),
       ...defectNames.map((n)=>Padding(padding:const EdgeInsets.only(bottom:9),child:TextFormField(
         controller:defectCtrls[n],keyboardType:TextInputType.number,
-        decoration:InputDecoration(labelText:n,border:const OutlineInputBorder(),contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:12)),
+        decoration:InputDecoration(labelText:'$garmentPart - $n',
+          border:const OutlineInputBorder(),contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:12)),
         validator:numberText))),
       const SizedBox(height:16),
       _liveSummary(),
@@ -750,7 +774,7 @@ class HistoryPage extends StatelessWidget {
         final defects=Map<String,dynamic>.from(d['defects']??{});
         final total=defects.values.fold<int>(0,(a,v)=>a+(v as num).toInt());
         return Card(child:ListTile(title:Text('${d['line']} • ${d['style']}'),
-          subtitle:Text('${d['date']} | Shift ${d['shift']} | Output ${d['actualOutput']} | Defect $total'),
+          subtitle:Text('${d['date']} | Shift ${d['shift']} | Bagian ${d['garmentPart'] ?? 'Belum ditentukan'} | Output ${d['actualOutput']} | Defect $total'),
           trailing:const Icon(Icons.chevron_right)));
       });
     });
@@ -833,7 +857,7 @@ Future<void> exportProductionExcel(
     final production = workbook.worksheets[0];
     production.name = 'Production Data';
     final headers = <String>[
-      'Tanggal', 'Line', 'Shift', 'Style', 'Target', 'Actual Output',
+      'Tanggal', 'Line', 'Shift', 'Style', 'Garment Part', 'Target', 'Actual Output',
       'Total Defect', 'Defect Rate (%)', 'Broken Stitch', 'Skip Stitch',
       'Run Off Stitch', 'Open Seam', 'Oil Stain', 'Dirty',
       'Uneven Stitch', 'Puckering', 'Other', 'Hole', 'Shading', 'Pleat',
@@ -874,6 +898,7 @@ Future<void> exportProductionExcel(
       final excelRow = i + 2;
       final values = <Object?>[
         d['date'] ?? '', lineName, d['shift'] ?? '', d['style'] ?? '',
+        d['garmentPart'] ?? 'Belum ditentukan',
         ((d['target'] as num?) ?? 0).toInt(), out, defect,
         out + defect == 0 ? 0 : (100 * defect / (out + defect)),
         ...defectNames.map((n) => qtyByType[n]),
