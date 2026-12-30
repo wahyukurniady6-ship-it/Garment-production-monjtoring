@@ -359,6 +359,7 @@ class DashboardPage extends StatelessWidget {
                 final lineData = linePerformance.where((item) => item['line'] == lineName).toList();
                 final lineRate = lineData.isEmpty ? 0.0 : lineData.first['rate'] as double;
                 final progress = lineTarget == 0 ? 0.0 : lineOut / lineTarget;
+                final efficiency = lineTarget == 0 ? 0.0 : 100 * lineOut / lineTarget;
                 final statusColor = lineTarget == 0 ? const Color(0xff94A3B8)
                     : progress >= 1 ? const Color(0xff15966A)
                     : progress >= 0.8 ? const Color(0xffD98218)
@@ -379,7 +380,7 @@ class DashboardPage extends StatelessWidget {
                       child: LinearProgressIndicator(value:progress.clamp(0.0,1.0),
                         minHeight:9,backgroundColor:const Color(0xffE8EDF2),color:statusColor)),
                     const SizedBox(height:3),
-                    Text('Output $lineOut / Target $lineTarget pcs  •  Defect rate ${lineRate.toStringAsFixed(2)}%',
+                    Text('Output $lineOut / Target $lineTarget pcs  •  Efficiency ${efficiency.toStringAsFixed(2)}%  •  Defect rate ${lineRate.toStringAsFixed(2)}%',
                       style: const TextStyle(fontSize:11,color:Color(0xff64748B))),
                   ]));
               }),
