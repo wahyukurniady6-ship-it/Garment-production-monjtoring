@@ -380,9 +380,92 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
   @override void didChangeDependencies() { super.didChangeDependencies(); if(isOperator) line=assignedLine; }
   DateTime date=DateTime.now();
   bool saving=false;
-  @override void initState(){super.initState(); for(final n in defectNames){defectCtrls[n]=TextEditingController(text:'0');}}
+  @override void initState(){
+    super.initState();
+    for(final n in defectNames){
+      final controller = TextEditingController(text:'0');
+      controller.addListener(_refreshSummary);
+      defectCtrls[n]=controller;
+    }
+    output.addListener(_refreshSummary);
+  }
+  void _refreshSummary() { if (mounted) setState(() {}); }
   @override void dispose(){style.dispose();target.dispose();output.dispose();for(final c in defectCtrls.values){c.dispose();}super.dispose();}
   int val(TextEditingController c)=>int.tryParse(c.text.trim())??0;
+  Widget _liveSummary() {
+    final dateKey = DateFormat('yyyy-MM-dd').format(date);
+    final stream = FirebaseFirestore.instance.collection('production_entries')
+      .where('date', isEqualTo: dateKey)
+      .where('line', isEqualTo: line)
+      .where('shift', isEqualTo: shift).snapshots();
+    return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+      stream: stream,
+      builder: (context, snapshot) {
+        var accumulatedOutput = 0;
+        var accumulatedDefects = 0;
+        if (snapshot.hasData) {
+          for (final doc in snapshot.data!.docs) {
+            final data = doc.data();
+            if ((data['style'] ?? '').toString().trim() != style.text.trim()) continue;
+            accumulatedOutput += (data['actualOutput'] as num? ?? 0).toInt();
+            final savedDefects = Map<String,dynamic>.from(data['defects'] ?? {});
+            accumulatedDefects += savedDefects.values.fold<int>(
+              0, (sum, value) => sum + (value as num? ?? 0).toInt());
+          }
+        }
+        final currentOutput = val(output);
+        final currentDefects = defectCtrls.values.fold<int>(
+          0, (sum, controller) => sum + val(controller));
+        final totalOutput = accumulatedOutput + currentOutput;
+        final totalDefects = accumulatedDefects + currentDefects;
+        final rate = totalOutput + totalDefects == 0
+          ? 0.0 : 100 * totalDefects / (totalOutput + totalDefects);
+        return Card(child: Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xffEAF3FC), Color(0xffE8F7F0)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight),
+            borderRadius: BorderRadius.circular(16)),
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Row(children: [
+              Icon(Icons.analytics, color: Color(0xff123B5D)),
+              SizedBox(width: 8),
+              Expanded(child: Text('AKUMULASI PRODUKSI & DEFECT',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold,
+                  color: Color(0xff123B5D)))),
+            ]),
+            const SizedBox(height: 4),
+            const Text('Tanggal, line, shift, dan style yang sama',
+              style: TextStyle(fontSize: 12, color: Colors.blueGrey)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 10, runSpacing: 10, children: [
+              _summaryTile('Total Output', '$totalOutput pcs', const Color(0xff15966A)),
+              _summaryTile('Total Defect', '$totalDefects pcs', const Color(0xffD64545)),
+              _summaryTile('Defect Percentage', '${rate.toStringAsFixed(2)}%', const Color(0xffD98218)),
+            ]),
+            if (snapshot.hasError)
+              const Padding(padding: EdgeInsets.only(top:8),
+                child: Text('Data akumulasi sebelumnya belum dapat dimuat.',
+                  style: TextStyle(color: Colors.red, fontSize: 12))),
+          ]),
+        ));
+      },
+    );
+  }
+
+  Widget _summaryTile(String label, String value, Color accent) => Container(
+    constraints: const BoxConstraints(minWidth: 130),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(color: Colors.white,
+      borderRadius: BorderRadius.circular(12)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(fontSize: 11, color: Color(0xff526273))),
+      const SizedBox(height: 4),
+      Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: accent)),
+    ]),
+  );
+
   Future<void> save() async {
     if(!form.currentState!.validate()) return;
     setState(()=>saving=true);
@@ -447,6 +530,8 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
         controller:defectCtrls[n],keyboardType:TextInputType.number,
         decoration:InputDecoration(labelText:n,border:const OutlineInputBorder(),contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:12)),
         validator:numberText))),
+      const SizedBox(height:16),
+      _liveSummary(),
       const SizedBox(height:16),FilledButton.icon(onPressed:saving?null:save,
         icon:const Icon(Icons.save),label:Text(saving?'MENYIMPAN...':'SIMPAN DATA'))
     ]))));
