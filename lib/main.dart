@@ -177,6 +177,8 @@ class DashboardPage extends StatelessWidget {
       final top=totals.entries.toList()..sort((a,b)=>b.value.compareTo(a.value));
       final top3=top.take(3).toList();
       final pct=output+defects==0?0:100*defects/(output+defects);
+      const maxDefectRate = 3.0;
+      final qualityAlert = pct > maxDefectRate;
 
       // Ranking seluruh line berdasarkan defect rate, bukan jumlah defect mentah.
       final linePerformance = List.generate(22, (i) {
@@ -288,6 +290,29 @@ class DashboardPage extends StatelessWidget {
           _metric('Data Masuk',docs.length,Icons.receipt_long,accent:const Color(0xff2878B8),tint:const Color(0xffEAF3FC)),
           _metric('Target Achievement',double.parse(achievement.toStringAsFixed(1)),Icons.flag,suffix:'%',accent:const Color(0xff176B87),tint:const Color(0xffE7F4F8)),
         ]),
+        const SizedBox(height:12),
+        Card(child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: qualityAlert ? const Color(0xffffeeee) : const Color(0xffeaf7f0),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: qualityAlert ? const Color(0xffD64545) : const Color(0xff15966A)),
+          ),
+          child: Row(children: [
+            Icon(qualityAlert ? Icons.warning_amber_rounded : Icons.verified_rounded,
+              color: qualityAlert ? const Color(0xffD64545) : const Color(0xff15966A), size: 30),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(qualityAlert ? 'PERINGATAN KUALITAS: DEFECT DI ATAS 3%' : 'KUALITAS SESUAI STANDAR',
+                style: TextStyle(fontWeight: FontWeight.bold,
+                  color: qualityAlert ? const Color(0xffB42332) : const Color(0xff13764F))),
+              const SizedBox(height: 3),
+              Text('Defect rate ${pct.toStringAsFixed(2)}% • Batas maksimal 3.00%',
+                style: const TextStyle(fontSize: 12, color: Color(0xff526273))),
+            ])),
+          ]),
+        )),
         const SizedBox(height:16),
         SizedBox(width:double.infinity, child: FilledButton.icon(
           onPressed: () => exportProductionExcel(context, docs,
