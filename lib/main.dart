@@ -22,8 +22,29 @@ class GarmentApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Garment Production Monitoring',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff145a72)),
-      useMaterial3: true, scaffoldBackgroundColor: const Color(0xfff3f6f9)),
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff123B5D)),
+      useMaterial3: true,
+      scaffoldBackgroundColor: const Color(0xffF1F5F9),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xff123B5D), foregroundColor: Colors.white,
+        elevation: 2, centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white, elevation: 2, shadowColor: Color(0x220F2744),
+        margin: EdgeInsets.zero, shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+          side: BorderSide(color: Color(0xffE2E8F0)),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white, indicatorColor: Color(0xffDCEBFA),
+        labelTextStyle: WidgetStatePropertyAll(TextStyle(fontWeight: FontWeight.w600)),
+      ),
+      navigationRailTheme: const NavigationRailThemeData(
+        backgroundColor: Colors.white, indicatorColor: Color(0xffDCEBFA),
+      ),
+    ),
     home: const AuthGate(),
   );
 }
@@ -181,12 +202,14 @@ class DashboardPage extends StatelessWidget {
       final top3LowestLines = lowestLines.take(3).toList();
 
       Widget lineRankingCard(String title, IconData icon,
-          List<Map<String, Object>> items) => Card(
-        child: Padding(
+          List<Map<String, Object>> items, {required Color accent, required Color tint}) => Card(
+        child: Container(
+          decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(16)),
+          child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Icon(icon, color: const Color(0xff145a72)),
+              Icon(icon, color: accent),
               const SizedBox(width: 8),
               Expanded(child: Text(title,
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
@@ -198,23 +221,44 @@ class DashboardPage extends StatelessWidget {
               final rate = item['rate'] as double;
               return ListTile(
                 dense: true,
-                leading: CircleAvatar(child: Text('${entry.key + 1}')),
-                title: Text(item['line'] as String),
+                leading: CircleAvatar(backgroundColor: accent, foregroundColor: Colors.white,
+                  child: Text('${entry.key + 1}', style: const TextStyle(fontWeight: FontWeight.bold))),
+                title: Text(item['line'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('Output: ${item['output']} pcs • Defect: ${item['defects']} pcs'),
                 trailing: Text('${rate.toStringAsFixed(2)}%',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: accent)),
               );
             }),
           ]),
         ),
+        ),
       );
 
       return ListView(padding:const EdgeInsets.all(16),children:[
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xff123B5D), Color(0xff176B87)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('PRODUCTION OVERVIEW', style: TextStyle(color: Colors.white70,
+              fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+            SizedBox(height: 6),
+            Text('Garment Performance Dashboard', style: TextStyle(color: Colors.white,
+              fontSize: 20, fontWeight: FontWeight.bold)),
+            SizedBox(height: 4),
+            Text('Monitoring produksi dan kualitas secara real-time',
+              style: TextStyle(color: Colors.white70, fontSize: 12)),
+          ]),
+        ),
+        const SizedBox(height:16),
         Wrap(spacing:12,runSpacing:12,children:[
-          _metric('Total Output',output,Icons.check_circle),
-          _metric('Total Defect',defects,Icons.warning_amber),
-          _metric('Defect Rate',double.parse(pct.toStringAsFixed(2)),Icons.percent,suffix:'%'),
-          _metric('Data Masuk',docs.length,Icons.receipt_long),
+          _metric('Total Output',output,Icons.check_circle,accent:const Color(0xff15966A),tint:const Color(0xffE8F7F0)),
+          _metric('Total Defect',defects,Icons.warning_amber,accent:const Color(0xffD64545),tint:const Color(0xffFDECEC)),
+          _metric('Defect Rate',double.parse(pct.toStringAsFixed(2)),Icons.percent,suffix:'%',accent:const Color(0xffD98218),tint:const Color(0xffFFF4E5)),
+          _metric('Data Masuk',docs.length,Icons.receipt_long,accent:const Color(0xff2878B8),tint:const Color(0xffEAF3FC)),
         ]),
         const SizedBox(height:16),
         SizedBox(width:double.infinity, child: FilledButton.icon(
@@ -236,9 +280,11 @@ class DashboardPage extends StatelessWidget {
           ]))),
         if (role != 'operator') ...[
           const SizedBox(height:12),
-          lineRankingCard('TOP 3 LINE DEFECT TERTINGGI', Icons.trending_up, top3HighestLines),
+          lineRankingCard('TOP 3 LINE DEFECT TERTINGGI', Icons.trending_up, top3HighestLines,
+            accent: const Color(0xffC83D4D), tint: const Color(0xfffff0f1)),
           const SizedBox(height:8),
-          lineRankingCard('TOP 3 LINE DEFECT TERENDAH', Icons.trending_down, top3LowestLines),
+          lineRankingCard('TOP 3 LINE DEFECT TERENDAH', Icons.trending_down, top3LowestLines,
+            accent: const Color(0xff16845B), tint: const Color(0xffeaf7f0)),
         ],
         const SizedBox(height:12),
         Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(
@@ -260,12 +306,17 @@ class DashboardPage extends StatelessWidget {
       ]);
     });
   }
-  Widget _metric(String title,num value,IconData icon,{String suffix=''})=>SizedBox(
-    width:210,child:Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(
+  Widget _metric(String title,num value,IconData icon,{String suffix='',
+    required Color accent, required Color tint})=>SizedBox(
+    width:210,child:Card(child:Container(
+      decoration:BoxDecoration(color:tint,borderRadius:BorderRadius.circular(16)),
+      padding:const EdgeInsets.all(16),child:Column(
       crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Icon(icon,color:const Color(0xff145a72)),const SizedBox(height:8),
-        Text(title,style:const TextStyle(color:Colors.black54)),
-        Text('$value$suffix',style:const TextStyle(fontSize:25,fontWeight:FontWeight.bold))
+        CircleAvatar(backgroundColor:accent.withOpacity(0.13),
+          child:Icon(icon,color:accent)),const SizedBox(height:10),
+        Text(title,style:const TextStyle(color:Color(0xff526273),fontWeight:FontWeight.w600)),
+        const SizedBox(height:4),
+        Text('$value$suffix',style:TextStyle(fontSize:25,fontWeight:FontWeight.bold,color:accent))
       ]))));
 }
 
