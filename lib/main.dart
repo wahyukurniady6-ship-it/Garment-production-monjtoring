@@ -202,6 +202,22 @@ class DashboardPage extends StatelessWidget {
       final top3HighestLines = highestLines.take(3).toList();
       final top3LowestLines = lowestLines.take(3).toList();
 
+      // Hitung target sekali per tanggal/shift/line/style agar input per 30 menit
+      // tidak menggandakan target yang sama.
+      final targetByGroup = <String, int>{};
+      final outputByLine = <String, int>{};
+      for (final d in docs) {
+        final m = d.data();
+        final lineName = (m['line'] ?? '').toString();
+        final groupKey = '${m['date']}|${m['shift']}|$lineName|${m['style']}';
+        final targetValue = (m['target'] as num? ?? 0).toInt();
+        if (targetValue > 0) targetByGroup[groupKey] = targetValue;
+        outputByLine[lineName] = (outputByLine[lineName] ?? 0) +
+            (m['actualOutput'] as num? ?? 0).toInt();
+      }
+      final targetTotal = targetByGroup.values.fold<int>(0, (sum, value) => sum + value);
+      final achievement = targetTotal == 0 ? 0.0 : 100 * output / targetTotal;
+
       Widget lineRankingCard(String title, IconData icon,
           List<Map<String, Object>> items, {required Color accent, required Color tint}) => Card(
         child: Container(
@@ -270,6 +286,7 @@ class DashboardPage extends StatelessWidget {
           _metric('Total Defect',defects,Icons.warning_amber,accent:const Color(0xffD64545),tint:const Color(0xffFDECEC)),
           _metric('Defect Rate',double.parse(pct.toStringAsFixed(2)),Icons.percent,suffix:'%',accent:const Color(0xffD98218),tint:const Color(0xffFFF4E5)),
           _metric('Data Masuk',docs.length,Icons.receipt_long,accent:const Color(0xff2878B8),tint:const Color(0xffEAF3FC)),
+          _metric('Target Achievement',double.parse(achievement.toStringAsFixed(1)),Icons.flag,suffix:'%',accent:const Color(0xff176B87),tint:const Color(0xffE7F4F8)),
         ]),
         const SizedBox(height:16),
         SizedBox(width:double.infinity, child: FilledButton.icon(
@@ -297,6 +314,51 @@ class DashboardPage extends StatelessWidget {
           const SizedBox(height: 8),
           _barRankingChart('GRAFIK LINE DEFECT TERENDAH', lowestChartItems,
             'label', 'value', const Color(0xff16845B), '%'),
+        ],
+        if (role != 'operator') ...[
+          const SizedBox(height:12),
+          Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('STATUS PRODUKSI 22 LINE',
+                style: TextStyle(fontSize:17,fontWeight:FontWeight.bold)),
+              const SizedBox(height:4),
+              const Text('Pencapaian target dan kualitas setiap line',
+                style: TextStyle(fontSize:12,color:Color(0xff64748B))),
+              const SizedBox(height:12),
+              ...List.generate(22, (i) {
+                final lineName = 'Line ${i + 1}';
+                final lineTarget = targetByGroup.entries
+                    .where((entry) => entry.key.split('|')[2] == lineName)
+                    .fold<int>(0, (sum, entry) => sum + entry.value);
+                final lineOut = outputByLine[lineName] ?? 0;
+                final lineData = linePerformance.where((item) => item['line'] == lineName).toList();
+                final lineRate = lineData.isEmpty ? 0.0 : lineData.first['rate'] as double;
+                final progress = lineTarget == 0 ? 0.0 : lineOut / lineTarget;
+                final statusColor = lineTarget == 0 ? const Color(0xff94A3B8)
+                    : progress >= 1 ? const Color(0xff15966A)
+                    : progress >= 0.8 ? const Color(0xffD98218)
+                    : const Color(0xffD64545);
+                final statusText = lineTarget == 0 ? 'BELUM ADA TARGET'
+                    : progress >= 1 ? 'TARGET TERCAPAI'
+                    : progress >= 0.8 ? 'MENDEKATI TARGET' : 'DI BAWAH TARGET';
+                return Padding(padding: const EdgeInsets.only(bottom:12), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text(lineName,
+                        style: const TextStyle(fontWeight:FontWeight.w700))),
+                      Text(statusText, style: TextStyle(fontSize:10,
+                        fontWeight:FontWeight.bold,color:statusColor)),
+                    ]),
+                    const SizedBox(height:5),
+                    ClipRRect(borderRadius:BorderRadius.circular(20),
+                      child: LinearProgressIndicator(value:progress.clamp(0.0,1.0),
+                        minHeight:9,backgroundColor:const Color(0xffE8EDF2),color:statusColor)),
+                    const SizedBox(height:3),
+                    Text('Output $lineOut / Target $lineTarget pcs  •  Defect rate ${lineRate.toStringAsFixed(2)}%',
+                      style: const TextStyle(fontSize:11,color:Color(0xff64748B))),
+                  ]));
+              }),
+            ]))),
         ],
         const SizedBox(height:12),
         Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(
