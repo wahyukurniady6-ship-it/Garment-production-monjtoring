@@ -220,6 +220,27 @@ class DashboardPage extends StatelessWidget {
       final targetTotal = targetByGroup.values.fold<int>(0, (sum, value) => sum + value);
       final achievement = targetTotal == 0 ? 0.0 : 100 * output / targetTotal;
 
+      // Data grafik seluruh 22 line, termasuk line yang belum memiliki input.
+      final allLineDefectChart = List.generate(22, (i) {
+        final lineName = 'Line ${i + 1}';
+        final item = linePerformance.where((x) => x['line'] == lineName).toList();
+        return <String, dynamic>{
+          'label': lineName,
+          'value': item.isEmpty ? 0.0 : (item.first['rate'] as num).toDouble(),
+        };
+      });
+      final allLineEfficiencyChart = List.generate(22, (i) {
+        final lineName = 'Line ${i + 1}';
+        final lineTarget = targetByGroup.entries
+            .where((entry) => entry.key.split('|')[2] == lineName)
+            .fold<int>(0, (sum, entry) => sum + entry.value);
+        final lineOut = outputByLine[lineName] ?? 0;
+        return <String, dynamic>{
+          'label': lineName,
+          'value': lineTarget == 0 ? 0.0 : 100 * lineOut / lineTarget,
+        };
+      });
+
       Widget lineRankingCard(String title, IconData icon,
           List<Map<String, Object>> items, {required Color accent, required Color tint}) => Card(
         child: Container(
@@ -328,6 +349,12 @@ class DashboardPage extends StatelessWidget {
 
         if (role != 'operator') ...[
           const SizedBox(height:12),
+          _barRankingChart('GRAFIK DEFECT RATE LINE 1–22', allLineDefectChart,
+            'label', 'value', const Color(0xffC83D4D), '%'),
+          const SizedBox(height:8),
+          _barRankingChart('GRAFIK EFFICIENCY LINE 1–22', allLineEfficiencyChart,
+            'label', 'value', const Color(0xff16845B), '%'),
+          const SizedBox(height:8),
           lineRankingCard('TOP 3 LINE DEFECT TERTINGGI', Icons.trending_up, top3HighestLines,
             accent: const Color(0xffC83D4D), tint: const Color(0xfffff0f1)),
           const SizedBox(height:8),
