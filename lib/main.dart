@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'dart:typed_data';
+import 'dart:math' as math;
 import 'package:file_saver/file_saver.dart';
 import 'package:syncfusion_flutter_xlsio/xlsio.dart' as xls;
 import 'package:syncfusion_officechart/officechart.dart' as office;
@@ -280,6 +281,9 @@ class DashboardPage extends StatelessWidget {
         const SizedBox(height:20),
         _barRankingChart('GRAFIK 3 DEFECT TERTINGGI', topDefectChartItems,
           'label', 'value', const Color(0xffD64545), ' pcs'),
+        const SizedBox(height:12),
+        _pieDefectChart(totals),
+
         if (role != 'operator') ...[
           const SizedBox(height:12),
           lineRankingCard('TOP 3 LINE DEFECT TERTINGGI', Icons.trending_up, top3HighestLines,
@@ -349,6 +353,54 @@ class DashboardPage extends StatelessWidget {
     ));
   }
 
+  Widget _pieDefectChart(Map<String, int> totals) {
+    final sorted = totals.entries.where((e) => e.value > 0).toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final shown = sorted.take(5).toList();
+    final other = sorted.skip(5).fold<int>(0, (sum, e) => sum + e.value);
+    if (other > 0) shown.add(MapEntry('Other', other));
+    final colors = <Color>[
+      const Color(0xffD64545), const Color(0xff2878B8),
+      const Color(0xff15966A), const Color(0xffD98218),
+      const Color(0xff7C5CBF), const Color(0xff64748B),
+    ];
+    final total = shown.fold<int>(0, (sum, e) => sum + e.value);
+    return Card(child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('KOMPOSISI DEFECT', style: TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
+        const SizedBox(height:4),
+        const Text('Persentase kontribusi setiap jenis defect', style:TextStyle(color:Color(0xff64748B),fontSize:12)),
+        const SizedBox(height:14),
+        if (total == 0) const Center(child: Padding(
+          padding: EdgeInsets.all(24), child: Text('Belum ada data defect.')))
+        else Row(crossAxisAlignment:CrossAxisAlignment.center, children: [
+          SizedBox(width:150,height:150,child:CustomPaint(
+            painter:_DefectPiePainter(values:shown.map((e)=>e.value.toDouble()).toList(),colors:colors),
+            child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
+              Text('$total',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold,color:Color(0xff123B5D))),
+              const Text('TOTAL PCS',style:TextStyle(fontSize:9,color:Color(0xff64748B),fontWeight:FontWeight.w700)),
+            ])),
+          )),
+          const SizedBox(width:14),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            ...shown.asMap().entries.map((entry) {
+              final e=entry.value;
+              final percent=total==0?0:100*e.value/total;
+              return Padding(padding:const EdgeInsets.only(bottom:9),child:Row(children:[
+                Container(width:10,height:10,decoration:BoxDecoration(
+                  color:colors[entry.key%colors.length],borderRadius:BorderRadius.circular(3))),
+                const SizedBox(width:7),
+                Expanded(child:Text(e.key,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w600),maxLines:2,overflow:TextOverflow.ellipsis)),
+                Text('${percent.toStringAsFixed(1)}%',style:const TextStyle(fontSize:11,fontWeight:FontWeight.bold)),
+              ]));
+            }),
+          ])),
+        ]),
+      ]),
+    ));
+  }
+
   Widget _metric(String title,num value,IconData icon,{String suffix='',
     required Color accent, required Color tint})=>SizedBox(
     width:210,child:Card(child:Container(
@@ -361,6 +413,31 @@ class DashboardPage extends StatelessWidget {
         const SizedBox(height:4),
         Text('$value$suffix',style:TextStyle(fontSize:25,fontWeight:FontWeight.bold,color:accent))
       ]))));
+}
+
+
+class _DefectPiePainter extends CustomPainter {
+  final List<double> values;
+  final List<Color> colors;
+  _DefectPiePainter({required this.values,required this.colors});
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total=values.fold<double>(0,(a,b)=>a+b);
+    if(total<=0)return;
+    final center=Offset(size.width/2,size.height/2);
+    final radius=size.shortestSide/2;
+    final paint=Paint()..style=PaintingStyle.stroke..strokeWidth=22..strokeCap=StrokeCap.butt;
+    var start=-math.pi/2;
+    for(var i=0;i<values.length;i++){
+      final sweep=2*math.pi*values[i]/total;
+      paint.color=colors[i%colors.length];
+      canvas.drawArc(Rect.fromCircle(center:center,radius:radius-12),start,sweep,false,paint);
+      start+=sweep;
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _DefectPiePainter oldDelegate) =>
+    oldDelegate.values!=values || oldDelegate.colors!=colors;
 }
 
 class ProductionFormPage extends StatefulWidget {
