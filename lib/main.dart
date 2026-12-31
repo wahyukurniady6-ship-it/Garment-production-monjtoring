@@ -606,6 +606,17 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
   final style=TextEditingController(), target=TextEditingController(), output=TextEditingController();
   final garmentParts=['Collar','Sleeve','Body','Hemming','Cuff','Placket','Pocket','Waist Band'];
   final defectNames=['Broken Stitch','Skip Stitch','Run Off Stitch','Open Seam','Oil Stain','Dirty','Uneven Stitch','Puckering','Hole','Shading','Pleat','Bubbling','Hi-Low','Poor Shape','Unbalanced Stitch','Raw Edge','Twisting','Measurement Defect','Other'];
+  final partDefectMap=<String,List<String>>{
+    'Collar':['Broken Stitch','Skip Stitch','Run Off Stitch','Open Seam','Uneven Stitch','Puckering','Shading','Dirty','Oil Stain','Poor Shape','Twisting','Measurement Defect'],
+    'Sleeve':['Broken Stitch','Skip Stitch','Run Off Stitch','Open Seam','Uneven Stitch','Puckering','Hole','Shading','Pleat','Dirty','Oil Stain','Twisting','Measurement Defect','Poor Shape'],
+    'Body':['Hole','Shading','Oil Stain','Dirty','Puckering','Pleat','Bubbling','Hi-Low','Poor Shape','Uneven Stitch','Broken Stitch','Skip Stitch','Measurement Defect','Twisting'],
+    'Hemming':['Broken Stitch','Skip Stitch','Run Off Stitch','Open Seam','Uneven Stitch','Raw Edge','Puckering','Twisting','Measurement Defect','Dirty'],
+    'Cuff':['Broken Stitch','Skip Stitch','Run Off Stitch','Open Seam','Uneven Stitch','Puckering','Shading','Dirty','Oil Stain','Poor Shape','Twisting','Measurement Defect'],
+    'Placket':['Broken Stitch','Skip Stitch','Run Off Stitch','Open Seam','Uneven Stitch','Puckering','Pleat','Poor Shape','Twisting','Measurement Defect','Dirty'],
+    'Pocket':['Broken Stitch','Skip Stitch','Open Seam','Uneven Stitch','Puckering','Pleat','Poor Shape','Measurement Defect','Dirty','Oil Stain','Shading'],
+    'Waist Band':['Broken Stitch','Skip Stitch','Run Off Stitch','Open Seam','Uneven Stitch','Puckering','Pleat','Twisting','Poor Shape','Measurement Defect','Shading'],
+  };
+  List<String> get currentDefectNames => partDefectMap[garmentPart] ?? defectNames;
   final defectCtrls=<String,TextEditingController>{};
   String garmentPart='Collar';
   String line='Line 1', shift='A';
@@ -664,8 +675,8 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
           }
         }
         final currentOutput = val(output);
-        final currentDefects = defectCtrls.values.fold<int>(
-          0, (sum, controller) => sum + val(controller));
+        final currentDefects = currentDefectNames.fold<int>(
+          0, (sum, name) => sum + val(defectCtrls[name]!));
         final totalOutput = accumulatedOutput + currentOutput;
         final totalDefects = accumulatedDefects + currentDefects;
         final rate = totalOutput + totalDefects == 0
@@ -727,7 +738,8 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
       final keepShift=shift;
       final keepTimeSlot=timeSlot;
       final savedOutput=val(output);
-      final defects=<String,int>{for(final e in defectCtrls.entries) if(val(e.value)>0)e.key:val(e.value)};
+      final defects=<String,int>{for(final name in currentDefectNames)
+        if(val(defectCtrls[name]!)>0) name:val(defectCtrls[name]!)};
       await FirebaseFirestore.instance.collection('production_entries').add({
         'date':DateFormat('yyyy-MM-dd').format(keepDate),'shift':keepShift,'line':keepLine,
         'style':keepStyle,'target':int.parse(keepTarget),'actualOutput':savedOutput,
@@ -789,13 +801,17 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
         decoration:const InputDecoration(labelText:'Posisi / Bagian Garment',border:OutlineInputBorder(),
           prefixIcon:Icon(Icons.checkroom)),
         items:garmentParts.map((part)=>DropdownMenuItem(value:part,child:Text(part))).toList(),
-        onChanged:(value)=>setState(()=>garmentPart=value ?? garmentPart),
+        onChanged:(value)=>setState(()=>{
+          garmentPart=value ?? garmentPart;
+          // Kosongkan angka bagian sebelumnya agar satu record tidak tercampur antarbagian.
+          for(final controller in defectCtrls.values){controller.text='0';}
+        }),
       ),
       const SizedBox(height:12),
       Text('JENIS DEFECT PADA $garmentPart (PCS)',
         style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)),
       const SizedBox(height:8),
-      ...defectNames.map((n)=>Padding(padding:const EdgeInsets.only(bottom:9),child:TextFormField(
+      ...currentDefectNames.map((n)=>Padding(padding:const EdgeInsets.only(bottom:9),child:TextFormField(
         controller:defectCtrls[n],keyboardType:TextInputType.number,
         decoration:InputDecoration(labelText:'$garmentPart - $n',
           border:const OutlineInputBorder(),contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:12)),
