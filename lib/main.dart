@@ -167,6 +167,8 @@ class DashboardPage extends StatelessWidget {
       int output=0, defects=0;
       final totals=<String,int>{};
       final partTotals=<String,int>{};
+      // Rekap setiap jenis defect pada masing-masing bagian garment.
+      final partDefectTotals=<String,Map<String,int>>{};
       for(final d in docs) {
         final m=d.data(); output+=(m['actualOutput'] as num? ?? 0).toInt();
         final map=Map<String,dynamic>.from(m['defects'] ?? {});
@@ -177,6 +179,11 @@ class DashboardPage extends StatelessWidget {
         final part=(m['garmentPart'] ?? 'Belum ditentukan').toString();
         partTotals[part]=(partTotals[part]??0)+map.values.fold<int>(
           0,(sum,value)=>sum+(value as num? ?? 0).toInt());
+        final byPart=partDefectTotals.putIfAbsent(part,()=> <String,int>{});
+        for(final entry in map.entries) {
+          final qty=(entry.value as num? ?? 0).toInt();
+          if(qty>0) byPart[entry.key]=(byPart[entry.key]??0)+qty;
+        }
       }
       // Rekap output dan defect berdasarkan interval 30 menit.
       final slotOutputTotals = <String, int>{};
@@ -386,6 +393,39 @@ class DashboardPage extends StatelessWidget {
           (partTotals.entries.toList()..sort((a,b)=>b.value.compareTo(a.value)))
             .map((e)=><String,dynamic>{'label':e.key,'value':e.value}).toList(),
           'label','value',const Color(0xff7C5CBF),' pcs'),
+        const SizedBox(height:12),
+        Card(child:Padding(
+          padding:const EdgeInsets.all(16),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const Text('TOP 3 DEFECT SETIAP BAGIAN GARMENT',
+              style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),
+            const SizedBox(height:6),
+            const Text('Rekap otomatis berdasarkan data input QC yang tersimpan.'),
+            const SizedBox(height:10),
+            ...['Collar','Sleeve','Body','Hemming','Cuff','Placket','Pocket','Waist Band']
+              .map((part) {
+                final defectMap=partDefectTotals[part] ?? <String,int>{};
+                final ranked=defectMap.entries.toList()
+                  ..sort((a,b)=>b.value.compareTo(a.value));
+                final topPart=ranked.take(3).map((e)=><String,dynamic>{
+                  'label':e.key,'value':e.value,
+                }).toList();
+                return Padding(
+                  padding:const EdgeInsets.only(bottom:12),
+                  child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Text(part,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:15)),
+                    if(topPart.isEmpty)
+                      const Padding(padding:EdgeInsets.symmetric(vertical:8),
+                        child:Text('Belum ada data defect untuk bagian ini.',
+                          style:TextStyle(color:Color(0xff64748B)))),
+                    if(topPart.isNotEmpty)
+                      _barRankingChart('3 DEFECT TERTINGGI - $part',topPart,
+                        'label','value',const Color(0xff7C5CBF),' pcs'),
+                  ]),
+                );
+              }),
+          ]),
+        )),
 
         if (role != 'operator') ...[
           const SizedBox(height:12),
