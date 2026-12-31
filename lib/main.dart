@@ -578,6 +578,21 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
   final defectCtrls=<String,TextEditingController>{};
   String garmentPart='Collar';
   String line='Line 1', shift='A';
+  String timeSlot = '';
+  List<String> get timeSlots => List.generate(48, (i) {
+    final start = i * 30;
+    final end = start + 30;
+    String clock(int minutes) =>
+      '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
+    return '${clock(start)} - ${clock(end)}';
+  });
+  String _currentTimeSlot() {
+    final now = DateTime.now();
+    final start = now.hour * 60 + (now.minute < 30 ? 0 : 30);
+    String clock(int minutes) =>
+      '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
+    return '${clock(start)} - ${clock(start + 30)}';
+  }
   bool get isOperator => (widget.profile['role'] as String? ?? 'operator') == 'operator';
   String get assignedLine => widget.profile['line'] as String? ?? 'Line 1';
   @override void didChangeDependencies() { super.didChangeDependencies(); if(isOperator) line=assignedLine; }
@@ -585,6 +600,7 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
   bool saving=false;
   @override void initState(){
     super.initState();
+    timeSlot = _currentTimeSlot();
     for(final n in defectNames){
       final controller = TextEditingController(text:'0');
       controller.addListener(_refreshSummary);
@@ -678,11 +694,13 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
       final keepDate=date;
       final keepLine=line;
       final keepShift=shift;
+      final keepTimeSlot=timeSlot;
       final savedOutput=val(output);
       final defects=<String,int>{for(final e in defectCtrls.entries) if(val(e.value)>0)e.key:val(e.value)};
       await FirebaseFirestore.instance.collection('production_entries').add({
         'date':DateFormat('yyyy-MM-dd').format(keepDate),'shift':keepShift,'line':keepLine,
         'style':keepStyle,'target':int.parse(keepTarget),'actualOutput':savedOutput,
+        'timeSlot':keepTimeSlot,
         'garmentPart':garmentPart,'defects':defects,'createdAt':FieldValue.serverTimestamp(),
         'createdBy':FirebaseAuth.instance.currentUser?.uid,
       });
@@ -692,6 +710,7 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
         date=keepDate;
         line=keepLine;
         shift=keepShift;
+        timeSlot=_currentTimeSlot();
         output.clear();
         for(final c in defectCtrls.values){c.text='0';}
         setState((){});
@@ -719,6 +738,10 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
           onChanged:isOperator?null:(v)=>setState(()=>line=v!))),
         SizedBox(width:130,child:DropdownButtonFormField<String>(value:shift,decoration:const InputDecoration(labelText:'Shift',border:OutlineInputBorder()),
           items:['A','B','C'].map((s)=>DropdownMenuItem(value:s,child:Text(s))).toList(),onChanged:(v)=>setState(()=>shift=v!))),
+        SizedBox(width:190,child:DropdownButtonFormField<String>(value:timeSlot,
+          decoration:const InputDecoration(labelText:'Interval 30 Menit',border:OutlineInputBorder(),prefixIcon:Icon(Icons.schedule)),
+          items:timeSlots.map((slot)=>DropdownMenuItem(value:slot,child:Text(slot))).toList(),
+          onChanged:(v)=>setState(()=>timeSlot=v ?? timeSlot))),
       ]),
       const SizedBox(height:12),
       TextFormField(controller:style,decoration:const InputDecoration(labelText:'Nama Style',border:OutlineInputBorder()),validator:requiredText),
@@ -774,7 +797,7 @@ class HistoryPage extends StatelessWidget {
         final defects=Map<String,dynamic>.from(d['defects']??{});
         final total=defects.values.fold<int>(0,(a,v)=>a+(v as num).toInt());
         return Card(child:ListTile(title:Text('${d['line']} • ${d['style']}'),
-          subtitle:Text('${d['date']} | Shift ${d['shift']} | Bagian ${d['garmentPart'] ?? 'Belum ditentukan'} | Output ${d['actualOutput']} | Defect $total'),
+          subtitle:Text('${d['date']} | Shift ${d['shift']} | ${d['timeSlot'] ?? 'Waktu belum dicatat'} | Bagian ${d['garmentPart'] ?? 'Belum ditentukan'} | Output ${d['actualOutput']} | Defect $total'),
           trailing:const Icon(Icons.chevron_right)));
       });
     });
