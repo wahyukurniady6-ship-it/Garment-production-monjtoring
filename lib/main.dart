@@ -801,11 +801,13 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
         decoration:const InputDecoration(labelText:'Posisi / Bagian Garment',border:OutlineInputBorder(),
           prefixIcon:Icon(Icons.checkroom)),
         items:garmentParts.map((part)=>DropdownMenuItem(value:part,child:Text(part))).toList(),
-        onChanged:(value)=>setState(()=>{
-          garmentPart=value ?? garmentPart;
-          // Kosongkan angka bagian sebelumnya agar satu record tidak tercampur antarbagian.
-          for(final controller in defectCtrls.values){controller.text='0';}
-        }),
+        onChanged:(value){
+          setState((){
+            garmentPart=value ?? garmentPart;
+            // Kosongkan angka bagian sebelumnya agar satu record tidak tercampur antarbagian.
+            for(final controller in defectCtrls.values){controller.text='0';}
+          });
+        },
       ),
       const SizedBox(height:12),
       Text('JENIS DEFECT PADA $garmentPart (PCS)',
