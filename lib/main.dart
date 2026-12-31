@@ -178,6 +178,25 @@ class DashboardPage extends StatelessWidget {
         partTotals[part]=(partTotals[part]??0)+map.values.fold<int>(
           0,(sum,value)=>sum+(value as num? ?? 0).toInt());
       }
+      // Rekap output dan defect berdasarkan interval 30 menit.
+      final slotOutputTotals = <String, int>{};
+      final slotDefectTotals = <String, int>{};
+      for (final doc in docs) {
+        final data = doc.data();
+        final slot = (data['timeSlot'] ?? '').toString().trim();
+        if (slot.isEmpty) continue; // Data lama tanpa interval tetap ditampilkan di KPI umum.
+        slotOutputTotals[slot] = (slotOutputTotals[slot] ?? 0) +
+            (data['actualOutput'] as num? ?? 0).toInt();
+        final defectMap = Map<String, dynamic>.from(data['defects'] ?? {});
+        final slotDefects = defectMap.values.fold<int>(
+            0, (sum, value) => sum + (value as num? ?? 0).toInt());
+        slotDefectTotals[slot] = (slotDefectTotals[slot] ?? 0) + slotDefects;
+      }
+      final slotOutputChart = slotOutputTotals.entries.toList()
+        ..sort((a, b) => a.key.compareTo(b.key));
+      final slotDefectChart = slotDefectTotals.entries.toList()
+        ..sort((a, b) => a.key.compareTo(b.key));
+
       final top=totals.entries.toList()..sort((a,b)=>b.value.compareTo(a.value));
       final top3=top.take(3).toList();
       final pct=output+defects==0?0:100*defects/(output+defects);
@@ -346,6 +365,18 @@ class DashboardPage extends StatelessWidget {
           label: const Text('DOWNLOAD LAPORAN EXCEL + DASHBOARD'),
         )),
         const SizedBox(height:20),
+        _barRankingChart('OUTPUT PER INTERVAL 30 MENIT',
+          slotOutputChart.map((e) => <String, dynamic>{
+            'label': e.key, 'value': e.value,
+          }).toList(),
+          'label', 'value', const Color(0xff16845B), ' pcs'),
+        const SizedBox(height:12),
+        _barRankingChart('DEFECT PER INTERVAL 30 MENIT',
+          slotDefectChart.map((e) => <String, dynamic>{
+            'label': e.key, 'value': e.value,
+          }).toList(),
+          'label', 'value', const Color(0xffD64545), ' pcs'),
+        const SizedBox(height:12),
         _barRankingChart('GRAFIK 3 DEFECT TERTINGGI', topDefectChartItems,
           'label', 'value', const Color(0xffD64545), ' pcs'),
         const SizedBox(height:12),
