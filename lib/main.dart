@@ -978,9 +978,9 @@ Future<void> exportProductionExcel(
     dashboard.getRangeByName('A8').setText('Defect Rate (%)');
     final lineCriteria = 'IF(\$B\$3="All Lines","*",\$B\$3)';
     dashboard.getRangeByName('B6').setFormula(
-      '=IF(\$B\$3="All Lines",SUM(\'Production Data\'!\$F\$2:\$F\$${rows.length + 1}),SUMIF(\'Production Data\'!\$B\$2:\$B\$${rows.length + 1},\$B\$3,\'Production Data\'!\$F\$2:\$F\$${rows.length + 1}))');
+      '=IF(\$B\$3="All Lines",SUM(\'Production Data\'!\$G\$2:\$G\${rows.length + 1}),SUMIF(\'Production Data\'!\$B\$2:\$B\${rows.length + 1},\$B\$3,\'Production Data\'!\$G\$2:\$G\${rows.length + 1}))');
     dashboard.getRangeByName('B7').setFormula(
-      '=IF(\$B\$3="All Lines",SUM(\'Production Data\'!\$G\$2:\$G\$${rows.length + 1}),SUMIF(\'Production Data\'!\$B\$2:\$B\$${rows.length + 1},\$B\$3,\'Production Data\'!\$G\$2:\$G\$${rows.length + 1}))');
+      '=IF(\$B\$3="All Lines",SUM(\'Production Data\'!\$H\$2:\$H\${rows.length + 1}),SUMIF(\'Production Data\'!\$B\$2:\$B\${rows.length + 1},\$B\$3,\'Production Data\'!\$H\$2:\$H\${rows.length + 1}))');
     dashboard.getRangeByName('B8').setFormula('=IF(B6+B7=0,0,100*B7/(B6+B7))');
 
     dashboard.getRangeByName('D5').setText('Top 3 Defect (Semua Line)');
@@ -998,7 +998,7 @@ Future<void> exportProductionExcel(
     for (var i = 0; i < defectNames.length; i++) {
       final r = i + 7;
       dashboard.getRangeByIndex(r, 7).setText(defectNames[i]);
-      final sourceCol = _excelColumnName(9 + i);
+      final sourceCol = _excelColumnName(10 + i);
       dashboard.getRangeByIndex(r, 8).setFormula(
         '=IF(\$B\$3="All Lines",SUM(\'Production Data\'!\$$sourceCol\$2:\$$sourceCol\$${rows.length + 1}),SUMIF(\'Production Data\'!\$B\$2:\$B\$${rows.length + 1},\$B\$3,\'Production Data\'!\$$sourceCol\$2:\$$sourceCol\$${rows.length + 1}))');
     }
