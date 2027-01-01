@@ -919,11 +919,6 @@ class _QcActionPageState extends State<QcActionPage> {
         const SnackBar(content:Text('Lengkapi Style, jumlah defect, penyebab, tindakan, dan PIC.')));
       return;
     }
-    if(photos.isEmpty){
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content:Text('Ambil minimal satu foto bukti defect sebelum menyimpan.')));
-      return;
-    }
     setState(()=>saving=true);
     try{
       final doc=FirebaseFirestore.instance.collection('qc_actions').doc();
@@ -931,7 +926,10 @@ class _QcActionPageState extends State<QcActionPage> {
         'line':widget.profile['role']=='operator'?(widget.profile['line']??line):line,
         'style':style.text.trim(),'garmentPart':part,'defectType':selectedDefect,
         'defectQty':count,'rootCause':rootCause.text.trim(),
-        'correctiveAction':action.text.trim(),'pic':pic.text.trim(),\n        'qcCheckerName':qcChecker.text.trim(),\n        'qcCheckerUid':FirebaseAuth.instance.currentUser?.uid??'',\n        'qcCheckerEmail':FirebaseAuth.instance.currentUser?.email??'',
+        'correctiveAction':action.text.trim(),'pic':pic.text.trim(),
+        'qcCheckerName':qcChecker.text.trim(),
+        'qcCheckerUid':FirebaseAuth.instance.currentUser?.uid??'',
+        'qcCheckerEmail':FirebaseAuth.instance.currentUser?.email??'',
         'dueDate':'${dueDate.year.toString().padLeft(4,'0')}-${dueDate.month.toString().padLeft(2,'0')}-${dueDate.day.toString().padLeft(2,'0')}',
         'status':'Open','photoStatus':'Not Added','photoEvidence':<Map<String,String>>[],
         'createdAt':FieldValue.serverTimestamp(),
@@ -950,27 +948,13 @@ class _QcActionPageState extends State<QcActionPage> {
     try{
       await FirebaseFirestore.instance.collection('qc_actions').doc(id).update({
         'status':value,'updatedAt':FieldValue.serverTimestamp(),
-        'updatedBy':FirebaseAuth.instance.currentUser?.email??'unknown',\n        'updatedByName':(widget.profile['qcCheckerName'] ?? widget.profile['fullName'] ?? widget.profile['name'] ?? FirebaseAuth.instance.currentUser?.displayName ?? FirebaseAuth.instance.currentUser?.email ?? 'unknown').toString(),
+        'updatedBy':FirebaseAuth.instance.currentUser?.email??'unknown',
+        'updatedByName':(widget.profile['qcCheckerName'] ?? widget.profile['fullName'] ?? widget.profile['name'] ?? FirebaseAuth.instance.currentUser?.displayName ?? FirebaseAuth.instance.currentUser?.email ?? 'unknown').toString(),
       });
     }catch(e){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content:Text('Gagal memperbarui status: $e')));
     }
-  }
-
-  Widget _photoGallery(List<dynamic> evidence) {
-    if(evidence.isEmpty)return const Text('Belum ada foto bukti.');
-    return Wrap(spacing:8,runSpacing:8,children:evidence.map((item){
-      final url=(item is Map ? item['url'] : null)?.toString()??'';
-      if(url.isEmpty)return const SizedBox.shrink();
-      return InkWell(onTap:()=>showDialog(context:context,builder:(c)=>Dialog(
-        child:InteractiveViewer(child:Image.network(url,fit:BoxFit.contain,
-          errorBuilder:(c,e,st)=>const Padding(padding:EdgeInsets.all(20),child:Text('Foto tidak dapat dimuat.')))))),
-        child:ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(url,
-          width:88,height:88,fit:BoxFit.cover,
-          errorBuilder:(c,e,st)=>Container(width:88,height:88,color:Colors.black12,
-            child:const Icon(Icons.broken_image)))));
-    }).toList());
   }
 
   @override
@@ -1032,9 +1016,9 @@ class _QcActionPageState extends State<QcActionPage> {
                 }),
               const SizedBox(height:10),
               SizedBox(width:double.infinity,child:FilledButton.icon(
-                onPressed:saving?null:_save,icon:uploading?const SizedBox(
+                onPressed:saving?null:_save,icon:saving?const SizedBox(
                   width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):
-                  const Icon(Icons.cloud_upload),
+                  const Icon(Icons.save),
                 label:Text(saving?'Menyimpan...':'Simpan Temuan QC'))),
             ]))),
           const Padding(padding:EdgeInsets.fromLTRB(4,12,4,8),
@@ -1054,7 +1038,8 @@ class _QcActionPageState extends State<QcActionPage> {
                     labelStyle:TextStyle(color:color,fontWeight:FontWeight.bold))]),
                 Text('${d['garmentPart']} • ${d['defectType']} • Qty ${d['defectQty']}'),
                 const SizedBox(height:8),
-                Text('QC Checker: ${d['qcCheckerName']??'-'}'),\n                Text('Penyebab: ${d['rootCause']}'),
+                Text('QC Checker: ${d['qcCheckerName']??'-'}'),
+                Text('Penyebab: ${d['rootCause']}'),
                 Text('Tindakan: ${d['correctiveAction']}'),
                 Text('PIC: ${d['pic']} • Due: ${d['dueDate']}'),
                 if(current!='Closed')Align(alignment:Alignment.centerRight,child:Wrap(spacing:6,children:[
