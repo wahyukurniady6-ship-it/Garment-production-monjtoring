@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import 'package:file_saver/file_saver.dart';
 import 'package:syncfusion_flutter_xlsio/xlsio.dart' as xls;
 import 'package:syncfusion_officechart/officechart.dart' as office;
+import 'inline_qc/inline_qc_inspection_form.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -129,7 +130,8 @@ class _HomePageState extends State<HomePage> {
     final pages=[DashboardPage(profile:widget.profile),
       ProductionFormPage(profile:widget.profile),
       HistoryPage(profile:widget.profile),
-      QcActionPage(profile:widget.profile)];
+      QcActionPage(profile:widget.profile),
+      const InlineQcInspectionForm()];
     return LayoutBuilder(builder:(context,box) {
       final wide=box.maxWidth>=760;
       return Scaffold(
@@ -142,7 +144,8 @@ class _HomePageState extends State<HomePage> {
               NavigationRailDestination(icon:Icon(Icons.dashboard),label:Text('Dashboard')),
               NavigationRailDestination(icon:Icon(Icons.add_chart),label:Text('Input Produksi')),
               NavigationRailDestination(icon:Icon(Icons.history),label:Text('Riwayat')),
-              NavigationRailDestination(icon:Icon(Icons.fact_check),label:Text('QC Action'))]),
+              NavigationRailDestination(icon:Icon(Icons.fact_check),label:Text('QC Action')),
+              NavigationRailDestination(icon:Icon(Icons.rule_folder),label:Text('Inline QC'))]),
           const VerticalDivider(width:1), Expanded(child:pages[selected])
         ]):pages[selected],
         bottomNavigationBar:wide?null:NavigationBar(selectedIndex:selected,
@@ -150,7 +153,8 @@ class _HomePageState extends State<HomePage> {
             NavigationDestination(icon:Icon(Icons.dashboard),label:'Dashboard'),
             NavigationDestination(icon:Icon(Icons.add_chart),label:'Input'),
             NavigationDestination(icon:Icon(Icons.history),label:'Riwayat'),
-            NavigationDestination(icon:Icon(Icons.fact_check),label:'QC Action')]),
+            NavigationDestination(icon:Icon(Icons.fact_check),label:'QC Action'),
+            NavigationDestination(icon:Icon(Icons.rule_folder),label:'Inline QC')]),
       );
     });
   }
