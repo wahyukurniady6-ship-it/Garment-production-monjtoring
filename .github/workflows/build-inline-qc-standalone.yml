@@ -13,6 +13,12 @@ jobs:
       - name: Checkout standalone QC source
         uses: actions/checkout@v4
 
+      - name: Preserve standalone QC source
+        run: |
+          mkdir -p /tmp/inline-qc-source
+          cp -a lib/inline_qc/. /tmp/inline-qc-source/
+          cp standalone/lib/main.dart /tmp/inline-qc-main.dart
+
       - name: Check Firebase Android configuration
         run: |
           test -f firebase/inline-qc-google-services.json || {
@@ -29,29 +35,26 @@ jobs:
           test -n "$PACKAGE_DIR"
           cp -a "$PACKAGE_DIR"/. .
 
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
       - name: Install standalone Inline QC source
         run: |
-          cp standalone/lib/main.dart lib/main.dart
+          cp /tmp/inline-qc-main.dart lib/main.dart
           mkdir -p lib/inline_qc
-          cp -a lib/inline_qc/. /tmp/inline-qc-source/ 2>/dev/null || true
-          cp -a /tmp/inline-qc-source/. lib/inline_qc/ 2>/dev/null || true
+          cp -a /tmp/inline-qc-source/. lib/inline_qc/
 
       - name: Configure standalone Android application
         run: |
-          mkdir -p android/app
-          cp firebase/inline-qc-google-services.json android/app/google-services.json
           flutter create --platforms=android --org com.wahyukurniady --project-name garmentinlineqc /tmp/inline-qc-android
           rm -rf android
           cp -a /tmp/inline-qc-android/android ./android
           cp firebase/inline-qc-google-services.json android/app/google-services.json
           sed -i 's/android:label="[^"]*"/android:label="GARMENT INLINE QC INSPECTION"/' android/app/src/main/AndroidManifest.xml
           python3 tool/configure_android_gradle.py
-
-      - name: Install Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
 
       - name: Resolve Flutter packages
         run: flutter pub get
