@@ -885,90 +885,36 @@ class _QcActionPageState extends State<QcActionPage> {
   final rootCause=TextEditingController();
   final action=TextEditingController();
   final pic=TextEditingController();
-  final picker=ImagePicker();
-  final List<XFile> photos=[];
+  final qcChecker=TextEditingController();
   final parts=['Collar','Sleeve','Body','Hemming','Cuff','Placket','Pocket','Waist Band'];
   final defects=['Broken Stitch','Skip Stitch','Run Off Stitch','Open Seam','Oil Stain','Dirty',
     'Uneven Stitch','Puckering','Hole','Shading','Pleat','Bubbling','Hi-Low','Poor Shape',
     'Unbalanced Stitch','Raw Edge','Twisting','Measurement Defect','Other'];
   String line='Line 1',part='Collar',selectedDefect='Broken Stitch';
   DateTime dueDate=DateTime.now().add(const Duration(days:1));
-  bool saving=false,uploading=false;
+  bool saving=false;
+
+  @override
+  void initState(){
+    super.initState();
+    final user=FirebaseAuth.instance.currentUser;
+    final fromProfile=(widget.profile['qcCheckerName'] ??
+      widget.profile['fullName'] ?? widget.profile['name'] ?? '').toString().trim();
+    qcChecker.text=fromProfile.isNotEmpty ? fromProfile :
+      (user?.displayName?.trim().isNotEmpty==true ? user!.displayName!.trim() :
+        (user?.email?.split('@').first ?? ''));
+  }
 
   @override
   void dispose(){
-    style.dispose();qty.dispose();rootCause.dispose();action.dispose();pic.dispose();
+    style.dispose();qty.dispose();rootCause.dispose();action.dispose();pic.dispose();qcChecker.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickPhoto(ImageSource source) async {
-    try {
-      final XFile? photo=await picker.pickImage(
-        source:source,imageQuality:75,maxWidth:1600,maxHeight:1600);
-      if(photo!=null && mounted) setState(()=>photos.add(photo));
-    } catch(e) {
-      if(mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content:Text('Tidak dapat mengambil foto: $e')));
-    }
-  }
-
-  static const String _photoWorkerUrl =
-      'https://garment-qc-photo-upload.wahyukurniady6.workers.dev';
-
-  Future<Map<String,dynamic>> _getImageKitAuth() async {
-    final user=FirebaseAuth.instance.currentUser;
-    if(user==null) throw Exception('Sesi login sudah berakhir. Silakan login kembali.');
-    final idToken=await user.getIdToken();
-    final response=await http.post(
-      Uri.parse('$_photoWorkerUrl/auth'),
-      headers:{'Authorization':'Bearer $idToken','Content-Type':'application/json'},
-      body:jsonEncode({'purpose':'qc_evidence'}),
-    ).timeout(const Duration(seconds:25));
-    if(response.statusCode!=200) {
-      throw Exception('Worker autentikasi gagal (${response.statusCode}): ${response.body}');
-    }
-    return jsonDecode(response.body) as Map<String,dynamic>;
-  }
-
-  Future<List<Map<String,String>>> _uploadPhotos(String qcId) async {
-    final uploaded=<Map<String,String>>[];
-    for(var i=0;i<photos.length;i++){
-      final file=photos[i];
-      final auth=await _getImageKitAuth();
-      final request=http.MultipartRequest(
-        'POST',Uri.parse('https://upload.imagekit.io/api/v1/files/upload'));
-      request.fields.addAll({
-        'fileName':'${qcId}_${DateTime.now().millisecondsSinceEpoch}_${i+1}.jpg',
-        'publicKey':auth['publicKey'].toString(),
-        'signature':auth['signature'].toString(),
-        'expire':auth['expire'].toString(),
-        'token':auth['token'].toString(),
-        'folder':'/qc_evidence/$qcId',
-        'useUniqueFileName':'true',
-      });
-      request.files.add(http.MultipartFile.fromBytes(
-        'file',await file.readAsBytes(),filename:file.name));
-      final streamed=await request.send().timeout(const Duration(minutes:2));
-      final response=await http.Response.fromStream(streamed);
-      if(response.statusCode<200 || response.statusCode>=300) {
-        throw Exception('ImageKit upload gagal (${response.statusCode}): ${response.body}');
-      }
-      final result=jsonDecode(response.body) as Map<String,dynamic>;
-      final url=(result['url']??'').toString();
-      if(url.isEmpty) throw Exception('ImageKit tidak mengembalikan URL foto.');
-      uploaded.add({
-        'url':url,
-        'path':(result['filePath']??'').toString(),
-        'fileId':(result['fileId']??'').toString(),
-      });
-    }
-    return uploaded;
   }
 
   Future<void> _save() async {
     final count=int.tryParse(qty.text.trim());
     if(style.text.trim().isEmpty || rootCause.text.trim().isEmpty ||
-      action.text.trim().isEmpty || pic.text.trim().isEmpty || count==null || count<1){
+      action.text.trim().isEmpty || pic.text.trim().isEmpty || qcChecker.text.trim().isEmpty || count==null || count<1){
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content:Text('Lengkapi Style, jumlah defect, penyebab, tindakan, dan PIC.')));
       return;
@@ -985,30 +931,26 @@ class _QcActionPageState extends State<QcActionPage> {
         'line':widget.profile['role']=='operator'?(widget.profile['line']??line):line,
         'style':style.text.trim(),'garmentPart':part,'defectType':selectedDefect,
         'defectQty':count,'rootCause':rootCause.text.trim(),
-        'correctiveAction':action.text.trim(),'pic':pic.text.trim(),
+        'correctiveAction':action.text.trim(),'pic':pic.text.trim(),\n        'qcCheckerName':qcChecker.text.trim(),\n        'qcCheckerUid':FirebaseAuth.instance.currentUser?.uid??'',\n        'qcCheckerEmail':FirebaseAuth.instance.currentUser?.email??'',
         'dueDate':'${dueDate.year.toString().padLeft(4,'0')}-${dueDate.month.toString().padLeft(2,'0')}-${dueDate.day.toString().padLeft(2,'0')}',
-        'status':'Open','photoStatus':'Uploading','photoEvidence':<Map<String,String>>[],
+        'status':'Open','photoStatus':'Not Added','photoEvidence':<Map<String,String>>[],
         'createdAt':FieldValue.serverTimestamp(),
         'createdBy':FirebaseAuth.instance.currentUser?.email??'unknown',
       });
-      setState(()=>uploading=true);
-      final evidence=await _uploadPhotos(doc.id);
-      await doc.update({'photoEvidence':evidence,'photoStatus':'Uploaded',
-        'photoUploadedAt':FieldValue.serverTimestamp()});
-      photos.clear();style.clear();qty.text='1';rootCause.clear();action.clear();pic.clear();
+      style.clear();qty.text='1';rootCause.clear();action.clear();pic.clear();
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content:Text('Temuan QC dan foto bukti berhasil diunggah.')));
+        const SnackBar(content:Text('Temuan QC berhasil disimpan.')));
     }catch(e){
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content:Text('Penyimpanan/upload belum berhasil: $e. Periksa koneksi, Worker, dan konfigurasi ImageKit.')));
-    }finally{if(mounted)setState(()=>{saving=false,uploading=false});}
+        SnackBar(content:Text('Gagal menyimpan QC Action: $e')));
+    }finally{if(mounted)setState(()=>saving=false);}
   }
 
   Future<void> _changeStatus(String id,String value) async {
     try{
       await FirebaseFirestore.instance.collection('qc_actions').doc(id).update({
         'status':value,'updatedAt':FieldValue.serverTimestamp(),
-        'updatedBy':FirebaseAuth.instance.currentUser?.email??'unknown',
+        'updatedBy':FirebaseAuth.instance.currentUser?.email??'unknown',\n        'updatedByName':(widget.profile['qcCheckerName'] ?? widget.profile['fullName'] ?? widget.profile['name'] ?? FirebaseAuth.instance.currentUser?.displayName ?? FirebaseAuth.instance.currentUser?.email ?? 'unknown').toString(),
       });
     }catch(e){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(
@@ -1074,23 +1016,10 @@ class _QcActionPageState extends State<QcActionPage> {
               TextField(controller:action,maxLines:2,
                 decoration:const InputDecoration(labelText:'Corrective Action / Tindakan Perbaikan')),
               TextField(controller:pic,decoration:const InputDecoration(labelText:'PIC / Penanggung Jawab')),
-              const SizedBox(height:12),
-              const Text('FOTO BUKTI DEFECT',style:TextStyle(fontWeight:FontWeight.bold)),
-              const SizedBox(height:6),
-              Wrap(spacing:8,children:[
-                OutlinedButton.icon(onPressed:saving?null:()=>_pickPhoto(ImageSource.camera),
-                  icon:const Icon(Icons.camera_alt),label:const Text('Ambil Foto')),
-                OutlinedButton.icon(onPressed:saving?null:()=>_pickPhoto(ImageSource.gallery),
-                  icon:const Icon(Icons.photo_library),label:const Text('Galeri')),
-              ]),
-              if(photos.isNotEmpty)Wrap(spacing:8,runSpacing:8,children:List.generate(photos.length,(i)=>
-                Stack(children:[
-                  ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.file(File(photos[i].path),
-                    width:82,height:82,fit:BoxFit.cover)),
-                  Positioned(right:0,top:0,child:IconButton(
-                    onPressed:saving?null:()=>setState(()=>photos.removeAt(i)),
-                    icon:const Icon(Icons.cancel,color:Colors.red))),
-                ]))),
+              TextField(controller:qcChecker,
+                decoration:const InputDecoration(
+                  labelText:'Nama QC yang Melakukan Pengecekan',
+                  prefixIcon:Icon(Icons.verified_user))),
               const SizedBox(height:8),
               OutlinedButton.icon(
                 icon:const Icon(Icons.calendar_today),
@@ -1106,7 +1035,7 @@ class _QcActionPageState extends State<QcActionPage> {
                 onPressed:saving?null:_save,icon:uploading?const SizedBox(
                   width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):
                   const Icon(Icons.cloud_upload),
-                label:Text(uploading?'Mengunggah foto...':saving?'Menyimpan...':'Simpan Temuan QC + Foto'))),
+                label:Text(saving?'Menyimpan...':'Simpan Temuan QC'))),
             ]))),
           const Padding(padding:EdgeInsets.fromLTRB(4,12,4,8),
             child:Text('DAFTAR TEMUAN & TINDAKAN PERBAIKAN',
@@ -1117,7 +1046,6 @@ class _QcActionPageState extends State<QcActionPage> {
             final d=doc.data();final current=(d['status']??'Open').toString();
             final color=current=='Closed'?const Color(0xff16834a):
               current=='In Progress'?const Color(0xffb7791f):const Color(0xffc0392b);
-            final evidence=(d['photoEvidence'] as List?)??const [];
             return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(
               crossAxisAlignment:CrossAxisAlignment.start,children:[
                 Row(children:[Expanded(child:Text('${d['line']} • ${d['style']}',
@@ -1126,9 +1054,7 @@ class _QcActionPageState extends State<QcActionPage> {
                     labelStyle:TextStyle(color:color,fontWeight:FontWeight.bold))]),
                 Text('${d['garmentPart']} • ${d['defectType']} • Qty ${d['defectQty']}'),
                 const SizedBox(height:8),
-                _photoGallery(evidence),
-                const SizedBox(height:4),
-                Text('Penyebab: ${d['rootCause']}'),
+                Text('QC Checker: ${d['qcCheckerName']??'-'}'),\n                Text('Penyebab: ${d['rootCause']}'),
                 Text('Tindakan: ${d['correctiveAction']}'),
                 Text('PIC: ${d['pic']} • Due: ${d['dueDate']}'),
                 if(current!='Closed')Align(alignment:Alignment.centerRight,child:Wrap(spacing:6,children:[
