@@ -1,8 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -911,14 +912,55 @@ class _QcActionPageState extends State<QcActionPage> {
     }
   }
 
+  static const String _photoWorkerUrl =
+      'https://garment-qc-photo-upload.wahyukurniady6.workers.dev';
+
+  Future<Map<String,dynamic>> _getImageKitAuth() async {
+    final user=FirebaseAuth.instance.currentUser;
+    if(user==null) throw Exception('Sesi login sudah berakhir. Silakan login kembali.');
+    final idToken=await user.getIdToken();
+    final response=await http.post(
+      Uri.parse('$_photoWorkerUrl/auth'),
+      headers:{'Authorization':'Bearer $idToken','Content-Type':'application/json'},
+      body:jsonEncode({'purpose':'qc_evidence'}),
+    ).timeout(const Duration(seconds:25));
+    if(response.statusCode!=200) {
+      throw Exception('Worker autentikasi gagal (${response.statusCode}): ${response.body}');
+    }
+    return jsonDecode(response.body) as Map<String,dynamic>;
+  }
+
   Future<List<Map<String,String>>> _uploadPhotos(String qcId) async {
     final uploaded=<Map<String,String>>[];
     for(var i=0;i<photos.length;i++){
       final file=photos[i];
-      final path='qc_evidence/$qcId/${DateTime.now().millisecondsSinceEpoch}_${i+1}.jpg';
-      final ref=FirebaseStorage.instance.ref().child(path);
-      await ref.putFile(File(file.path),SettableMetadata(contentType:'image/jpeg'));
-      uploaded.add({'url':await ref.getDownloadURL(),'path':path});
+      final auth=await _getImageKitAuth();
+      final request=http.MultipartRequest(
+        'POST',Uri.parse('https://upload.imagekit.io/api/v1/files/upload'));
+      request.fields.addAll({
+        'fileName':'${qcId}_${DateTime.now().millisecondsSinceEpoch}_${i+1}.jpg',
+        'publicKey':auth['publicKey'].toString(),
+        'signature':auth['signature'].toString(),
+        'expire':auth['expire'].toString(),
+        'token':auth['token'].toString(),
+        'folder':'/qc_evidence/$qcId',
+        'useUniqueFileName':'true',
+      });
+      request.files.add(http.MultipartFile.fromBytes(
+        'file',await file.readAsBytes(),filename:file.name));
+      final streamed=await request.send().timeout(const Duration(minutes:2));
+      final response=await http.Response.fromStream(streamed);
+      if(response.statusCode<200 || response.statusCode>=300) {
+        throw Exception('ImageKit upload gagal (${response.statusCode}): ${response.body}');
+      }
+      final result=jsonDecode(response.body) as Map<String,dynamic>;
+      final url=(result['url']??'').toString();
+      if(url.isEmpty) throw Exception('ImageKit tidak mengembalikan URL foto.');
+      uploaded.add({
+        'url':url,
+        'path':(result['filePath']??'').toString(),
+        'fileId':(result['fileId']??'').toString(),
+      });
     }
     return uploaded;
   }
@@ -955,10 +997,10 @@ class _QcActionPageState extends State<QcActionPage> {
         'photoUploadedAt':FieldValue.serverTimestamp()});
       photos.clear();style.clear();qty.text='1';rootCause.clear();action.clear();pic.clear();
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content:Text('Temuan QC dan foto bukti berhasil diunggah ke Firebase.')));
+        const SnackBar(content:Text('Temuan QC dan foto bukti berhasil diunggah.')));
     }catch(e){
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content:Text('Penyimpanan/upload belum berhasil: $e. Periksa koneksi dan Firebase Storage.')));
+        SnackBar(content:Text('Penyimpanan/upload belum berhasil: $e. Periksa koneksi, Worker, dan konfigurasi ImageKit.')));
     }finally{if(mounted)setState(()=>{saving=false,uploading=false});}
   }
 
