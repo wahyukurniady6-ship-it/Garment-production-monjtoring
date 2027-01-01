@@ -124,7 +124,8 @@ class _HomePageState extends State<HomePage> {
     final assignedLine = widget.profile['line'] as String?;
     final pages=[DashboardPage(profile:widget.profile),
       ProductionFormPage(profile:widget.profile),
-      HistoryPage(profile:widget.profile)];
+      HistoryPage(profile:widget.profile),
+      QcActionPage(profile:widget.profile)];
     return LayoutBuilder(builder:(context,box) {
       final wide=box.maxWidth>=760;
       return Scaffold(
@@ -136,14 +137,16 @@ class _HomePageState extends State<HomePage> {
             labelType:NavigationRailLabelType.all,destinations:const[
               NavigationRailDestination(icon:Icon(Icons.dashboard),label:Text('Dashboard')),
               NavigationRailDestination(icon:Icon(Icons.add_chart),label:Text('Input Produksi')),
-              NavigationRailDestination(icon:Icon(Icons.history),label:Text('Riwayat'))]),
+              NavigationRailDestination(icon:Icon(Icons.history),label:Text('Riwayat')),
+              NavigationRailDestination(icon:Icon(Icons.fact_check),label:Text('QC Action'))]),
           const VerticalDivider(width:1), Expanded(child:pages[selected])
         ]):pages[selected],
         bottomNavigationBar:wide?null:NavigationBar(selectedIndex:selected,
           onDestinationSelected:(v)=>setState(()=>selected=v),destinations:const[
             NavigationDestination(icon:Icon(Icons.dashboard),label:'Dashboard'),
             NavigationDestination(icon:Icon(Icons.add_chart),label:'Input'),
-            NavigationDestination(icon:Icon(Icons.history),label:'Riwayat')]),
+            NavigationDestination(icon:Icon(Icons.history),label:'Riwayat'),
+            NavigationDestination(icon:Icon(Icons.fact_check),label:'QC Action')]),
       );
     });
   }
@@ -863,6 +866,166 @@ class _ProductionFormPageState extends State<ProductionFormPage> {
       const SizedBox(height:16),FilledButton.icon(onPressed:saving?null:save,
         icon:const Icon(Icons.save),label:Text(saving?'MENYIMPAN...':'SIMPAN DATA'))
     ]))));
+}
+
+class QcActionPage extends StatefulWidget {
+  final Map<String,dynamic> profile;
+  const QcActionPage({super.key,required this.profile});
+  @override
+  State<QcActionPage> createState()=>_QcActionPageState();
+}
+
+class _QcActionPageState extends State<QcActionPage> {
+  final style=TextEditingController();
+  final defect=TextEditingController();
+  final qty=TextEditingController(text:'1');
+  final rootCause=TextEditingController();
+  final action=TextEditingController();
+  final pic=TextEditingController();
+  final parts=['Collar','Sleeve','Body','Hemming','Cuff','Placket','Pocket','Waist Band'];
+  final defects=['Broken Stitch','Skip Stitch','Run Off Stitch','Open Seam','Oil Stain','Dirty',
+    'Uneven Stitch','Puckering','Hole','Shading','Pleat','Bubbling','Hi-Low','Poor Shape',
+    'Unbalanced Stitch','Raw Edge','Twisting','Measurement Defect','Other'];
+  String line='Line 1',part='Collar',selectedDefect='Broken Stitch',status='Open';
+  DateTime dueDate=DateTime.now().add(const Duration(days:1));
+  bool saving=false;
+
+  @override
+  void dispose(){
+    style.dispose();defect.dispose();qty.dispose();rootCause.dispose();action.dispose();pic.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final count=int.tryParse(qty.text.trim());
+    if(style.text.trim().isEmpty || rootCause.text.trim().isEmpty ||
+      action.text.trim().isEmpty || pic.text.trim().isEmpty || count==null || count<1){
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Lengkapi Style, jumlah defect, penyebab, tindakan, dan PIC.')));
+      return;
+    }
+    setState(()=>saving=true);
+    try{
+      await FirebaseFirestore.instance.collection('qc_actions').add({
+        'line':widget.profile['role']=='operator'?(widget.profile['line']??line):line,
+        'style':style.text.trim(),'garmentPart':part,'defectType':selectedDefect,
+        'defectQty':count,'rootCause':rootCause.text.trim(),
+        'correctiveAction':action.text.trim(),'pic':pic.text.trim(),
+        'dueDate':'${dueDate.year.toString().padLeft(4,'0')}-${dueDate.month.toString().padLeft(2,'0')}-${dueDate.day.toString().padLeft(2,'0')}',
+        'status':'Open','createdAt':FieldValue.serverTimestamp(),
+        'createdBy':FirebaseAuth.instance.currentUser?.email??'unknown',
+      });
+      style.clear();qty.text='1';rootCause.clear();action.clear();pic.clear();
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('QC corrective action berhasil disimpan.')));
+    }catch(e){
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('Gagal menyimpan: $e')));
+    }finally{if(mounted)setState(()=>saving=false);}
+  }
+
+  Future<void> _changeStatus(String id,String value) async {
+    try{
+      await FirebaseFirestore.instance.collection('qc_actions').doc(id).update({
+        'status':value,'updatedAt':FieldValue.serverTimestamp(),
+        'updatedBy':FirebaseAuth.instance.currentUser?.email??'unknown',
+      });
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('Gagal memperbarui status: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context){
+    final isOperator=(widget.profile['role'] as String? ?? 'operator')=='operator';
+    final assigned=(widget.profile['line']??'Line 1').toString();
+    Query<Map<String,dynamic>> query=FirebaseFirestore.instance.collection('qc_actions');
+    if(isOperator) query=query.where('line',isEqualTo:assigned);
+    return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+      stream:query.orderBy('createdAt',descending:true).limit(200).snapshots(),
+      builder:(context,snap){
+        if(snap.hasError)return Center(child:Text('Gagal memuat QC Action: ${snap.error}'));
+        if(!snap.hasData)return const Center(child:CircularProgressIndicator());
+        final docs=snap.data!.docs;
+        final open=docs.where((d)=>(d.data()['status']??'Open')!='Closed').length;
+        return ListView(padding:const EdgeInsets.all(12),children:[
+          Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Text('QC INSPECTION & CORRECTIVE ACTION',
+                style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+              const SizedBox(height:6),
+              Text('Open / In Progress: $open    |    Closed: ${docs.length-open}'),
+              const Divider(height:24),
+              const Text('BUAT TEMUAN QC',style:TextStyle(fontWeight:FontWeight.bold)),
+              const SizedBox(height:10),
+              if(!isOperator) DropdownButtonFormField<String>(
+                value:line,decoration:const InputDecoration(labelText:'Production Line'),
+                items:List.generate(22,(i)=>'Line ${i+1}').map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+                onChanged:(v)=>setState(()=>line=v??line)),
+              if(isOperator) InputDecorator(decoration:const InputDecoration(labelText:'Production Line'),
+                child:Text(assigned)),
+              TextField(controller:style,decoration:const InputDecoration(labelText:'Style Name')),
+              DropdownButtonFormField<String>(value:part,decoration:const InputDecoration(labelText:'Garment Part'),
+                items:parts.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+                onChanged:(v)=>setState(()=>part=v??part)),
+              DropdownButtonFormField<String>(value:selectedDefect,decoration:const InputDecoration(labelText:'Defect Type'),
+                items:defects.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+                onChanged:(v)=>setState(()=>selectedDefect=v??selectedDefect)),
+              TextField(controller:qty,keyboardType:TextInputType.number,
+                decoration:const InputDecoration(labelText:'Jumlah defect')),
+              TextField(controller:rootCause,maxLines:2,
+                decoration:const InputDecoration(labelText:'Root Cause / Penyebab')),
+              TextField(controller:action,maxLines:2,
+                decoration:const InputDecoration(labelText:'Corrective Action / Tindakan Perbaikan')),
+              TextField(controller:pic,decoration:const InputDecoration(labelText:'PIC / Penanggung Jawab')),
+              const SizedBox(height:8),
+              OutlinedButton.icon(
+                icon:const Icon(Icons.calendar_today),
+                label:Text('Target penyelesaian: ${dueDate.day.toString().padLeft(2,'0')}-${dueDate.month.toString().padLeft(2,'0')}-${dueDate.year}'),
+                onPressed:()async{
+                  final d=await showDatePicker(context:context,initialDate:dueDate,
+                    firstDate:DateTime.now().subtract(const Duration(days:365)),
+                    lastDate:DateTime.now().add(const Duration(days:3650)));
+                  if(d!=null)setState(()=>dueDate=d);
+                }),
+              const SizedBox(height:10),
+              SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:saving?null:_save,icon:const Icon(Icons.save),
+                label:Text(saving?'Menyimpan...':'Simpan Temuan QC'))),
+            ]))),
+          const Padding(padding:EdgeInsets.fromLTRB(4,12,4,8),
+            child:Text('DAFTAR TEMUAN & TINDAKAN PERBAIKAN',
+              style:TextStyle(fontSize:17,fontWeight:FontWeight.bold))),
+          if(docs.isEmpty)const Card(child:Padding(padding:EdgeInsets.all(16),
+            child:Text('Belum ada temuan QC.'))),
+          ...docs.map((doc){
+            final d=doc.data();final current=(d['status']??'Open').toString();
+            final color=current=='Closed'?const Color(0xff16834a):
+              current=='In Progress'?const Color(0xffb7791f):const Color(0xffc0392b);
+            return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(
+              crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Row(children:[Expanded(child:Text('${d['line']} • ${d['style']}',
+                  style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16))),
+                  Chip(label:Text(current),backgroundColor:color.withOpacity(.12),
+                    labelStyle:TextStyle(color:color,fontWeight:FontWeight.bold))]),
+                Text('${d['garmentPart']} • ${d['defectType']} • Qty ${d['defectQty']}'),
+                const SizedBox(height:4),
+                Text('Penyebab: ${d['rootCause']}'),
+                Text('Tindakan: ${d['correctiveAction']}'),
+                Text('PIC: ${d['pic']} • Due: ${d['dueDate']}'),
+                if(current!='Closed')Align(alignment:Alignment.centerRight,child:Wrap(spacing:6,children:[
+                  if(current=='Open')TextButton(
+                    onPressed:()=>_changeStatus(doc.id,'In Progress'),
+                    child:const Text('Mulai Perbaikan')),
+                  FilledButton.tonal(onPressed:()=>_changeStatus(doc.id,'Closed'),
+                    child:const Text('Tutup Temuan')),
+                ])),
+              ])));
+          }),
+        ]);
+      });
+  }
 }
 
 class HistoryPage extends StatelessWidget {
