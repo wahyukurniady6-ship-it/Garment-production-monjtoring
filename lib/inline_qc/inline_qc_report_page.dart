@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:syncfusion_flutter_xlsio/xlsio.dart' as xlsio;
@@ -50,7 +51,7 @@ class _InlineQcReportPageState extends State<InlineQcReportPage> {
         operatorTotals[operator] = (operatorTotals[operator] ?? 0) + qty;
         final defects = Map<String, dynamic>.from(row['defects'] ?? {});
         defects.forEach((name, value) {
-          defectTotals[name] = (defectTotals[name] ?? 0) + (value as num).toInt();
+          defectTotals[name] = (defectTotals[name] ?? 0) + (value as num? ?? 0).toInt();
         });
       }
 
@@ -187,13 +188,17 @@ class _InlineQcReportPageState extends State<InlineQcReportPage> {
       final stamp = DateTime.now().toIso8601String().replaceAll(':','-').split('.').first;
       final file = File('${dir.path}/Garment_Inline_QC_Report_$stamp.xlsx');
       await file.writeAsBytes(bytes, flush: true);
-      await SharePlus.instance.share(ShareParams(
-        files: [XFile(file.path)],
-        text: 'Garment Inline QC Inspection Report',
-      ));
+      final savedPath = await FlutterFileDialog.saveFile(
+        params: SaveFileDialogParams(
+          sourceFilePath: file.path,
+          fileName: 'Garment_Inline_QC_Report_$stamp.xlsx',
+        ),
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Laporan Excel berhasil dibuat.')),
+          SnackBar(content: Text(savedPath == null
+              ? 'Penyimpanan laporan dibatalkan.'
+              : 'Laporan Excel berhasil disimpan ke HP.')),
         );
       }
     } catch (e) {
