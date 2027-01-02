@@ -17,10 +17,16 @@ class _InlineQcInspectionFormState extends State<InlineQcInspectionForm> {
   final _operatorName = TextEditingController();
   final _style = TextEditingController();
   final _process = TextEditingController();
-  final _defectName = TextEditingController();
   final _remarks = TextEditingController();
 
+  static const List<String> _defectOptions = [
+    'Puckering', 'Hi-Low', 'Broken', 'Loose Stitch', 'Tight Stitch',
+    'Unfollow Numbering', 'Skip Stitch', 'Uneven Margin', 'Wrong SPI',
+    'Uncenter', 'Slanted', 'Uneven Shirring', 'Pleated', 'Wavy', 'Poor Shape',
+  ];
+
   String _line = 'Line 1';
+  String? _selectedDefect;
   int _defectQty = 0;
   bool _saving = false;
 
@@ -30,7 +36,6 @@ class _InlineQcInspectionFormState extends State<InlineQcInspectionForm> {
     _operatorName.dispose();
     _style.dispose();
     _process.dispose();
-    _defectName.dispose();
     _remarks.dispose();
     super.dispose();
   }
@@ -57,9 +62,7 @@ class _InlineQcInspectionFormState extends State<InlineQcInspectionForm> {
         qcCheckerName: checkerName,
         inspectedQty: InlineQcRules.sampleSize,
         defectQty: _defectQty,
-        defects: _defectQty == 0
-            ? const {}
-            : {_defectName.text.trim(): _defectQty},
+        defects: _defectQty == 0 ? const {} : {_selectedDefect!: _defectQty},
         remarks: _remarks.text.trim(),
         status: status == InlineQcStatus.stop ? 'STOP - REPAIR REQUIRED' : 'OPEN',
         processStopped: status.processMustStop,
@@ -73,10 +76,11 @@ class _InlineQcInspectionFormState extends State<InlineQcInspectionForm> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Pemeriksaan tersimpan: ${status.label}')),
       );
-      _defectQty = 0;
-      _defectName.clear();
+      setState(() {
+        _defectQty = 0;
+        _selectedDefect = null;
+      });
       _remarks.clear();
-      setState(() {});
     } on FirebaseException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -92,90 +96,96 @@ class _InlineQcInspectionFormState extends State<InlineQcInspectionForm> {
   Widget build(BuildContext context) {
     final status = InlineQcRules.statusFor(_defectQty);
     final statusColor = Color(int.parse(status.colorHex.substring(1), radix: 16) + 0xFF000000);
-    return Scaffold(
-      appBar: AppBar(title: const Text('INLINE QC INSPECTION')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text('DATA PEMERIKSAAN',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      value: _line,
-                      decoration: const InputDecoration(labelText: 'Production Line'),
-                      items: List.generate(22, (i) => 'Line ${i + 1}')
-                          .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-                          .toList(),
-                      onChanged: (v) => setState(() => _line = v ?? _line),
-                    ),
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('DATA PEMERIKSAAN',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _line,
+                    decoration: const InputDecoration(labelText: 'Production Line'),
+                    items: List.generate(22, (i) => 'Line ${i + 1}')
+                        .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+                    onChanged: (v) => setState(() => _line = v ?? _line),
+                  ),
+                  const SizedBox(height: 10),
+                  _field(_operatorId, 'Operator ID'),
+                  _field(_operatorName, 'Nama Operator'),
+                  _field(_style, 'Style'),
+                  _field(_process, 'Proses / Operation'),
+                  const Divider(height: 28),
+                  const Text('HASIL PEMERIKSAAN 7 PCS',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<int>(
+                    value: _defectQty,
+                    decoration: const InputDecoration(labelText: 'Jumlah pcs defect (dari 7 pcs)'),
+                    items: List.generate(8, (i) => i)
+                        .map((v) => DropdownMenuItem(value: v, child: Text('$v defect'))).toList(),
+                    onChanged: (v) => setState(() {
+                      _defectQty = v ?? 0;
+                      if (_defectQty == 0) _selectedDefect = null;
+                    }),
+                  ),
+                  if (_defectQty > 0) ...[
                     const SizedBox(height: 10),
-                    _field(_operatorId, 'Operator ID'),
-                    _field(_operatorName, 'Nama Operator'),
-                    _field(_style, 'Style'),
-                    _field(_process, 'Proses / Operation'),
-                    const Divider(height: 28),
-                    const Text('HASIL PEMERIKSAAN 7 PCS',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<int>(
-                      value: _defectQty,
-                      decoration: const InputDecoration(labelText: 'Jumlah pcs defect (dari 7 pcs)'),
-                      items: List.generate(8, (i) => i)
-                          .map((v) => DropdownMenuItem(value: v, child: Text('$v defect')))
-                          .toList(),
-                      onChanged: (v) => setState(() => _defectQty = v ?? 0),
-                    ),
-                    if (_defectQty > 0) ...[
-                      const SizedBox(height: 10),
-                      _field(_defectName, 'Jenis defect', required: true),
-                    ],
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.12),
-                        border: Border.all(color: statusColor, width: 1.5),
-                        borderRadius: BorderRadius.circular(12),
+                    DropdownButtonFormField<String>(
+                      value: _selectedDefect,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Pilih jenis defect',
+                        prefixIcon: Icon(Icons.warning_amber_outlined),
                       ),
-                      child: Column(
-                        children: [
-                          Text(status.label,
-                              style: TextStyle(color: statusColor,
-                                  fontSize: 22, fontWeight: FontWeight.w900)),
-                          Text('${_defectQty} defect dari 7 pcs • ${InlineQcRules.defectRate(_defectQty).toStringAsFixed(1)}%'),
-                          if (status.processMustStop)
-                            const Text('STOP PROSES - WAJIB PERBAIKAN DAN VERIFIKASI QC',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _field(_remarks, 'Catatan QC', required: false, maxLines: 3),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: _saving ? null : _save,
-                      icon: _saving
-                          ? const SizedBox(width: 18, height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.save),
-                      label: Text(_saving ? 'MENYIMPAN...' : 'SIMPAN PEMERIKSAAN'),
+                      items: _defectOptions.map((v) =>
+                        DropdownMenuItem(value: v, child: Text(v))).toList(),
+                      onChanged: (v) => setState(() => _selectedDefect = v),
+                      validator: (v) => _defectQty > 0 && v == null
+                          ? 'Pilih jenis defect' : null,
                     ),
                   ],
-                ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.12),
+                      border: Border.all(color: statusColor, width: 1.5),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(children: [
+                      Text(status.label, style: TextStyle(color: statusColor,
+                          fontSize: 22, fontWeight: FontWeight.w900)),
+                      Text('$_defectQty defect dari 7 pcs • ${InlineQcRules.defectRate(_defectQty).toStringAsFixed(1)}%'),
+                      if (status.processMustStop)
+                        const Text('STOP PROSES - WAJIB PERBAIKAN DAN VERIFIKASI QC',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontWeight: FontWeight.bold)),
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                  _field(_remarks, 'Catatan QC', required: false, maxLines: 3),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: _saving ? null : _save,
+                    icon: _saving ? const SizedBox(width: 18, height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.save),
+                    label: Text(_saving ? 'MENYIMPAN...' : 'SIMPAN PEMERIKSAAN'),
+                  ),
+                ],
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -187,11 +197,8 @@ class _InlineQcInspectionFormState extends State<InlineQcInspectionForm> {
         controller: controller,
         maxLines: maxLines,
         decoration: InputDecoration(labelText: label),
-        validator: required
-            ? (value) => value == null || value.trim().isEmpty
-                ? 'Mohon isi $label'
-                : null
-            : null,
+        validator: required ? (value) => value == null || value.trim().isEmpty
+          ? 'Mohon isi $label' : null : null,
       ),
     );
   }
