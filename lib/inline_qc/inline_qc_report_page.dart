@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:syncfusion_flutter_xlsio/xlsio.dart' as xlsio;
+import 'package:syncfusion_officechart/officechart.dart';
 
 class InlineQcReportPage extends StatefulWidget {
   const InlineQcReportPage({super.key});
@@ -110,9 +111,9 @@ class _InlineQcReportPageState extends State<InlineQcReportPage> {
       defect.getRangeByName('A1:B1').cellStyle.fontColor = '#FFFFFF';
       defect.getRangeByName('A1:B30').autoFitColumns();
       if (defectEntries.isNotEmpty) {
-        final charts = xlsio.ChartCollection(defect);
+        final charts = ChartCollection(defect);
         final chart = charts.add();
-        chart.chartType = xlsio.ExcelChartType.column;
+        chart.chartType = ExcelChartType.column;
         chart.dataRange = defect.getRangeByIndex(1,1,defectEntries.length+1,2);
         chart.topRow = 1; chart.bottomRow = 19; chart.leftColumn = 3; chart.rightColumn = 12;
         defect.charts = charts;
@@ -131,11 +132,11 @@ class _InlineQcReportPageState extends State<InlineQcReportPage> {
       line.getRangeByName('A1:B1').cellStyle.backColor = '#123B5D';
       line.getRangeByName('A1:B1').cellStyle.fontColor = '#FFFFFF';
       line.getRangeByName('A1:B30').autoFitColumns();
-      final lineCharts = xlsio.ChartCollection(line);
+      final lineCharts = ChartCollection(line);
       if (lineEntries.isNotEmpty) {
         final charts = lineCharts;
         final chart = charts.add();
-        chart.chartType = xlsio.ExcelChartType.column;
+        chart.chartType = ExcelChartType.column;
         chart.dataRange = line.getRangeByIndex(1,1,lineEntries.length+1,2);
         chart.topRow = 1; chart.bottomRow = 19; chart.leftColumn = 3; chart.rightColumn = 12;
         chart.chartTitle = 'Defect by Production Line';
@@ -154,7 +155,7 @@ class _InlineQcReportPageState extends State<InlineQcReportPage> {
       line.getRangeByName('G1:H100').autoFitColumns();
       if (operatorEntries.isNotEmpty) {
         final operatorChart = lineCharts.add();
-        operatorChart.chartType = xlsio.ExcelChartType.bar;
+        operatorChart.chartType = ExcelChartType.bar;
         operatorChart.dataRange = line.getRangeByIndex(1,7,operatorEntries.length+1,8);
         operatorChart.topRow = 21; operatorChart.bottomRow = 40;
         operatorChart.leftColumn = 6; operatorChart.rightColumn = 15;
