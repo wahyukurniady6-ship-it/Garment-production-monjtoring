@@ -108,18 +108,18 @@ class _InlineQcReportPageState extends State<InlineQcReportPage> {
       defect.getRangeByName('A1:B1').cellStyle.bold = true;
       defect.getRangeByName('A1:B1').cellStyle.backColor = '#123B5D';
       defect.getRangeByName('A1:B1').cellStyle.fontColor = '#FFFFFF';
-      defect.getRangeByName('A:B').autoFitColumns();
+      defect.getRangeByName('A1:B30').autoFitColumns();
       if (defectEntries.isNotEmpty) {
         final charts = xlsio.ChartCollection(defect);
         final chart = charts.add();
         chart.chartType = xlsio.ExcelChartType.column;
         chart.dataRange = defect.getRangeByIndex(1,1,defectEntries.length+1,2);
         chart.topRow = 1; chart.bottomRow = 19; chart.leftColumn = 3; chart.rightColumn = 12;
-        line.charts = charts;
+        defect.charts = charts;
         chart.chartTitle = 'Defect by Type';
       }
 
-      line.getRangeByName('A1:B1').setText('Production Line');
+      line.getRangeByName('A1').setText('Production Line');
       line.getRangeByName('B1').setText('Total Defect');
       final lineEntries = lineTotals.entries.toList()
         ..sort((a,b) => a.key.compareTo(b.key));
@@ -130,14 +130,14 @@ class _InlineQcReportPageState extends State<InlineQcReportPage> {
       line.getRangeByName('A1:B1').cellStyle.bold = true;
       line.getRangeByName('A1:B1').cellStyle.backColor = '#123B5D';
       line.getRangeByName('A1:B1').cellStyle.fontColor = '#FFFFFF';
-      line.getRangeByName('A:B').autoFitColumns();
+      line.getRangeByName('A1:B30').autoFitColumns();
       final lineCharts = xlsio.ChartCollection(line);
       if (lineEntries.isNotEmpty) {
         final charts = lineCharts;
         final chart = charts.add();
         chart.chartType = xlsio.ExcelChartType.column;
         chart.dataRange = line.getRangeByIndex(1,1,lineEntries.length+1,2);
-        chart.setPosition('D2','M20');
+        chart.topRow = 1; chart.bottomRow = 19; chart.leftColumn = 3; chart.rightColumn = 12;
         chart.chartTitle = 'Defect by Production Line';
       }
       line.getRangeByName('G1').setText('Operator');
@@ -161,9 +161,6 @@ class _InlineQcReportPageState extends State<InlineQcReportPage> {
         operatorChart.chartTitle = 'Defect by Operator';
       }
       line.charts = lineCharts;
-      if (operatorEntries.isNotEmpty) {
-      }
-
       line.getRangeByName('D22').setText('QC INSPECTION SUMMARY');
       line.getRangeByName('D23').setText('Total inspections');
       line.getRangeByName('E23').setNumber(rows.length.toDouble());
