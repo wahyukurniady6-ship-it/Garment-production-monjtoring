@@ -26,7 +26,7 @@ class _InlineQcInspectionFormState extends State<InlineQcInspectionForm> {
   ];
 
   String _line = 'Line 1';
-  String? _selectedDefect;
+  final Set<String> _selectedDefects = {};
   int _defectQty = 0;
   bool _saving = false;
 
@@ -40,8 +40,24 @@ class _InlineQcInspectionFormState extends State<InlineQcInspectionForm> {
     super.dispose();
   }
 
+  void _changeDefectQty(int? value) {
+    final qty = value ?? 0;
+    setState(() {
+      _defectQty = qty;
+      while (_selectedDefects.length > qty) {
+        _selectedDefects.remove(_selectedDefects.last);
+      }
+    });
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate() || _saving) return;
+    if (_selectedDefects.length != _defectQty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Pilih tepat $_defectQty jenis defect.')),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       final user = FirebaseAuth.instance.currentUser;
@@ -49,6 +65,9 @@ class _InlineQcInspectionFormState extends State<InlineQcInspectionForm> {
       final checkerName = user?.displayName?.trim().isNotEmpty == true
           ? user!.displayName!.trim()
           : (user?.email?.split('@').first ?? 'QC');
+      final defectMap = <String, int>{
+        for (final name in _selectedDefects) name: 1,
+      };
 
       final inspection = InlineQcInspection(
         id: '',
@@ -62,7 +81,7 @@ class _InlineQcInspectionFormState extends State<InlineQcInspectionForm> {
         qcCheckerName: checkerName,
         inspectedQty: InlineQcRules.sampleSize,
         defectQty: _defectQty,
-        defects: _defectQty == 0 ? const {} : {_selectedDefect!: _defectQty},
+        defects: defectMap,
         remarks: _remarks.text.trim(),
         status: status == InlineQcStatus.stop ? 'STOP - REPAIR REQUIRED' : 'OPEN',
         processStopped: status.processMustStop,
@@ -78,7 +97,7 @@ class _InlineQcInspectionFormState extends State<InlineQcInspectionForm> {
       );
       setState(() {
         _defectQty = 0;
-        _selectedDefect = null;
+        _selectedDefects.clear();
       });
       _remarks.clear();
     } on FirebaseException catch (e) {
@@ -131,26 +150,56 @@ class _InlineQcInspectionFormState extends State<InlineQcInspectionForm> {
                     decoration: const InputDecoration(labelText: 'Jumlah pcs defect (dari 7 pcs)'),
                     items: List.generate(8, (i) => i)
                         .map((v) => DropdownMenuItem(value: v, child: Text('$v defect'))).toList(),
-                    onChanged: (v) => setState(() {
-                      _defectQty = v ?? 0;
-                      if (_defectQty == 0) _selectedDefect = null;
-                    }),
+                    onChanged: _changeDefectQty,
                   ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    value: _selectedDefect,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Jenis defect (pilih dari daftar)',
-                      helperText: 'Daftar defect tersedia: Puckering, Hi-Low, Broken, Loose Stitch, Tight Stitch, Unfollow Numbering, Skip Stitch, Uneven Margin, Wrong SPI, Uncenter, Slanted, Uneven Shirring, Pleated, Wavy, Poor Shape.',
-                      prefixIcon: Icon(Icons.warning_amber_outlined),
+                  if (_defectQty > 0) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'PILIH JENIS DEFECT (${_selectedDefects.length}/$_defectQty dipilih)',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
-                    items: _defectOptions.map((v) =>
-                      DropdownMenuItem(value: v, child: Text(v))).toList(),
-                    onChanged: (v) => setState(() => _selectedDefect = v),
-                    validator: (v) => _defectQty > 0 && v == null
-                        ? 'Pilih jenis defect' : null,
-                  ),
+                    const Text('Pilih satu jenis untuk setiap pcs defect. Jumlah pilihan harus sama dengan jumlah defect.'),
+                    const SizedBox(height: 6),
+                    Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.black12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        children: _defectOptions.map((name) {
+                          final checked = _selectedDefects.contains(name);
+                          final limitReached = _selectedDefects.length >= _defectQty;
+                          return CheckboxListTile(
+                            dense: true,
+                            value: checked,
+                            title: Text(name),
+                            controlAffinity: ListTileControlAffinity.leading,
+                            onChanged: (!checked && limitReached) ? null : (value) {
+                              setState(() {
+                                if (value == true) {
+                                  _selectedDefects.add(name);
+                                } else {
+                                  _selectedDefects.remove(name);
+                                }
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                    if (_selectedDefects.length != _defectQty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          'Masih perlu memilih ${_defectQty - _selectedDefects.length} jenis defect.',
+                          style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                  ] else
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 10),
+                      child: Text('Tidak ada defect.'),
+                    ),
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(14),
