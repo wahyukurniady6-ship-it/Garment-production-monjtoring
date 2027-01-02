@@ -131,8 +131,9 @@ class _InlineQcReportPageState extends State<InlineQcReportPage> {
       line.getRangeByName('A1:B1').cellStyle.backColor = '#123B5D';
       line.getRangeByName('A1:B1').cellStyle.fontColor = '#FFFFFF';
       line.getRangeByName('A:B').autoFitColumns();
+      final lineCharts = xlsio.ChartCollection(line);
       if (lineEntries.isNotEmpty) {
-        final charts = xlsio.ChartCollection(line);
+        final charts = lineCharts;
         final chart = charts.add();
         chart.chartType = xlsio.ExcelChartType.column;
         chart.dataRange = line.getRangeByIndex(1,1,lineEntries.length+1,2);
@@ -152,14 +153,15 @@ class _InlineQcReportPageState extends State<InlineQcReportPage> {
       line.getRangeByName('G1:H1').cellStyle.fontColor = '#FFFFFF';
       line.getRangeByName('G1:H100').autoFitColumns();
       if (operatorEntries.isNotEmpty) {
-        final operatorCharts = xlsio.ChartCollection(line);
-        final operatorChart = operatorCharts.add();
+        final operatorChart = lineCharts.add();
         operatorChart.chartType = xlsio.ExcelChartType.bar;
         operatorChart.dataRange = line.getRangeByIndex(1,7,operatorEntries.length+1,8);
         operatorChart.topRow = 21; operatorChart.bottomRow = 40;
         operatorChart.leftColumn = 6; operatorChart.rightColumn = 15;
         operatorChart.chartTitle = 'Defect by Operator';
-        line.charts = operatorCharts;
+      }
+      line.charts = lineCharts;
+      if (operatorEntries.isNotEmpty) {
       }
 
       line.getRangeByName('D22').setText('QC INSPECTION SUMMARY');
