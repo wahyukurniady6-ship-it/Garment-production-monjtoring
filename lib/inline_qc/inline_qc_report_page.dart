@@ -110,10 +110,12 @@ class _InlineQcReportPageState extends State<InlineQcReportPage> {
       defect.getRangeByName('A1:B1').cellStyle.fontColor = '#FFFFFF';
       defect.getRangeByName('A:B').autoFitColumns();
       if (defectEntries.isNotEmpty) {
-        final chart = defect.charts.add();
+        final charts = xlsio.ChartCollection(defect);
+        final chart = charts.add();
         chart.chartType = xlsio.ExcelChartType.column;
         chart.dataRange = defect.getRangeByIndex(1,1,defectEntries.length+1,2);
-        chart.setPosition('D2','M20');
+        chart.topRow = 1; chart.bottomRow = 19; chart.leftColumn = 3; chart.rightColumn = 12;
+        line.charts = charts;
         chart.chartTitle = 'Defect by Type';
       }
 
@@ -130,7 +132,8 @@ class _InlineQcReportPageState extends State<InlineQcReportPage> {
       line.getRangeByName('A1:B1').cellStyle.fontColor = '#FFFFFF';
       line.getRangeByName('A:B').autoFitColumns();
       if (lineEntries.isNotEmpty) {
-        final chart = line.charts.add();
+        final charts = xlsio.ChartCollection(line);
+        final chart = charts.add();
         chart.chartType = xlsio.ExcelChartType.column;
         chart.dataRange = line.getRangeByIndex(1,1,lineEntries.length+1,2);
         chart.setPosition('D2','M20');
