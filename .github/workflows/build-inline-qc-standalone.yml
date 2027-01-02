@@ -56,7 +56,7 @@ jobs:
           python3 tool/configure_android_gradle.py
 
       - name: Add Excel export dependencies
-        run: flutter pub add syncfusion_flutter_xlsio path_provider share_plus
+        run: flutter pub add syncfusion_flutter_xlsio syncfusion_officechart path_provider share_plus
 
       - name: Resolve Flutter packages
         run: flutter pub get
