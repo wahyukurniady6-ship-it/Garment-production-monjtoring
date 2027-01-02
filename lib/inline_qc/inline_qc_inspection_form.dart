@@ -136,22 +136,21 @@ class _InlineQcInspectionFormState extends State<InlineQcInspectionForm> {
                       if (_defectQty == 0) _selectedDefect = null;
                     }),
                   ),
-                  if (_defectQty > 0) ...[
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      value: _selectedDefect,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Pilih jenis defect',
-                        prefixIcon: Icon(Icons.warning_amber_outlined),
-                      ),
-                      items: _defectOptions.map((v) =>
-                        DropdownMenuItem(value: v, child: Text(v))).toList(),
-                      onChanged: (v) => setState(() => _selectedDefect = v),
-                      validator: (v) => _defectQty > 0 && v == null
-                          ? 'Pilih jenis defect' : null,
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: _selectedDefect,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Jenis defect (pilih dari daftar)',
+                      helperText: 'Daftar defect tersedia: Puckering, Hi-Low, Broken, Loose Stitch, Tight Stitch, Unfollow Numbering, Skip Stitch, Uneven Margin, Wrong SPI, Uncenter, Slanted, Uneven Shirring, Pleated, Wavy, Poor Shape.',
+                      prefixIcon: Icon(Icons.warning_amber_outlined),
                     ),
-                  ],
+                    items: _defectOptions.map((v) =>
+                      DropdownMenuItem(value: v, child: Text(v))).toList(),
+                    onChanged: (v) => setState(() => _selectedDefect = v),
+                    validator: (v) => _defectQty > 0 && v == null
+                        ? 'Pilih jenis defect' : null,
+                  ),
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(14),
