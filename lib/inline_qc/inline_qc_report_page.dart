@@ -139,6 +139,29 @@ class _InlineQcReportPageState extends State<InlineQcReportPage> {
         chart.setPosition('D2','M20');
         chart.chartTitle = 'Defect by Production Line';
       }
+      line.getRangeByName('G1').setText('Operator');
+      line.getRangeByName('H1').setText('Total Defect');
+      final operatorEntries = operatorTotals.entries.toList()
+        ..sort((a,b) => b.value.compareTo(a.value));
+      for (var i=0; i<operatorEntries.length; i++) {
+        line.getRangeByIndex(i+2,7).setText(operatorEntries[i].key);
+        line.getRangeByIndex(i+2,8).setNumber(operatorEntries[i].value.toDouble());
+      }
+      line.getRangeByName('G1:H1').cellStyle.bold = true;
+      line.getRangeByName('G1:H1').cellStyle.backColor = '#123B5D';
+      line.getRangeByName('G1:H1').cellStyle.fontColor = '#FFFFFF';
+      line.getRangeByName('G1:H100').autoFitColumns();
+      if (operatorEntries.isNotEmpty) {
+        final operatorCharts = xlsio.ChartCollection(line);
+        final operatorChart = operatorCharts.add();
+        operatorChart.chartType = xlsio.ExcelChartType.bar;
+        operatorChart.dataRange = line.getRangeByIndex(1,7,operatorEntries.length+1,8);
+        operatorChart.topRow = 21; operatorChart.bottomRow = 40;
+        operatorChart.leftColumn = 6; operatorChart.rightColumn = 15;
+        operatorChart.chartTitle = 'Defect by Operator';
+        line.charts = operatorCharts;
+      }
+
       line.getRangeByName('D22').setText('QC INSPECTION SUMMARY');
       line.getRangeByName('D23').setText('Total inspections');
       line.getRangeByName('E23').setNumber(rows.length.toDouble());
