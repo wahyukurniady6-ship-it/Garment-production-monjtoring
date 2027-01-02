@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'inline_qc/inline_qc_inspection_form.dart';
+import 'inline_qc/inline_qc_report_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -122,13 +123,16 @@ class _QcHomePageState extends State<QcHomePage> {
     appBar: AppBar(title: const Text('GARMENT INLINE QC'),
       actions: [IconButton(onPressed: () => FirebaseAuth.instance.signOut(),
         icon: const Icon(Icons.logout), tooltip: 'Keluar')]),
-    body: index == 0 ? const InlineQcInspectionForm() : const _HistoryPage(),
+    body: index == 0
+        ? const InlineQcInspectionForm()
+        : index == 1 ? const _HistoryPage() : const InlineQcReportPage(),
     bottomNavigationBar: NavigationBar(
       selectedIndex: index,
       onDestinationSelected: (v) => setState(() => index = v),
       destinations: const [
         NavigationDestination(icon: Icon(Icons.fact_check_outlined), label: 'Inspection'),
         NavigationDestination(icon: Icon(Icons.history), label: 'Riwayat QC'),
+        NavigationDestination(icon: Icon(Icons.file_download_outlined), label: 'Laporan'),
       ]),
   );
 }
