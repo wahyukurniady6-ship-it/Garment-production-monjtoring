@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "350840227859",
+    "project_id": "garment-production-monit-f6d75",
+    "storage_bucket": "garment-production-monit-f6d75.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:350840227859:android:b0185dc0f91fb2a85397e6",
+        "android_client_info": {
+          "package_name": "com.wahyukurniady.garmentinlineqc"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBIkUueBXn01r6fApGGFzZGJ-hwZkw4E7k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:350840227859:android:adf2587f6175bc235397e6",
+        "android_client_info": {
+          "package_name": "com.wahyukurniady.garmentproductionmonitoring"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBIkUueBXn01r6fApGGFzZGJ-hwZkw4E7k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
